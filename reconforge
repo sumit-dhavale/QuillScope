@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline evidence review and package inventory."""
+"""Offline evidence review, inventory and scope-gated web assessment."""
 import argparse
 import html
 import json
@@ -10,7 +10,7 @@ import rf_inventory
 import rf_review
 import rf_tools
 import rf_recon
-
+import rf_web
 
 def report(folder):
     data = json.loads((folder/'inventory.json').read_text())
@@ -29,27 +29,33 @@ def report(folder):
                                     ''.join('    '+line+'\n' for line in body.splitlines()))
     print(lines[0], folder, sep='\n')
 
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', nargs='?', choices=["inventory", "review"])
     parser.add_argument('--report', metavar='ID', help='Rebuild a local inventory report')
     parser.add_argument('--list-modules', action='store_true')
     parser.add_argument('--check-tools', action='store_true')
-    parser.add_argument('-t', '--target', help='Domain to assess (passive mode only)')
+    parser.add_argument('-t', '--target', help='Domain for passive mode or absolute URL for --web')
     parser.add_argument('--passive', action='store_true', help='Run passive reconnaissance')
-    parser.add_argument('--web', action='store_true', help='Reserved; active web module unavailable')
+    parser.add_argument('--web', action='store_true', help='Run scope-gated, low-impact HTTP baseline checks')
+    parser.add_argument('--scope', type=Path, help='JSON scope manifest required for --web')
     parser.add_argument('--network', action='store_true', help='Reserved; active network module unavailable')
-    parser.add_argument('--full', action='store_true', help='Reserved; full scope-gated workflow unavailable')
+    parser.add_argument('--full', action='store_true', help='Reserved; full workflow unavailable')
     parser.add_argument('--output', type=Path, default=Path.home()/'.local/share/reconforge')
     parser.add_argument("--input", type=Path, help="Redacted review JSONL file")
     args = parser.parse_args()
-    if args.check_tools and (args.action or args.report or args.list_modules or args.target):
+    if args.check_tools and (args.action or args.report or args.list_modules or args.target or args.web or args.scope):
         parser.error('--check-tools cannot be combined with another command')
     if args.target and args.action:
         parser.error('Target mode cannot be combined with inventory/review')
-    if args.target and (args.web or args.network or args.full):
-        parser.error('Active web/network/full modes are not available yet; use passive mode')
+    if args.web and (not args.target or not args.scope):
+        parser.error('--web requires -t/--target URL and --scope FILE')
+    if args.scope and not args.web:
+        parser.error('--scope can only be used with --web')
+    if args.web and args.passive:
+        parser.error('--web and --passive are separate modes')
+    if args.target and (args.network or args.full):
+        parser.error('Network/full modes are not available yet')
     if args.passive and not args.target:
         parser.error('--passive requires -t/--target')
     if (args.action == "review") != (args.input is not None):
@@ -60,6 +66,7 @@ def main():
         print('inventory   Local dpkg packages')
         print('review      Summarize analyst evidence')
         print('passive     Passive subdomain and DNS reconnaissance')
+        print('web         Scope-gated HTTP baseline (GET only)')
         return
     if args.check_tools:
         print('Tool               Available  Version / status')
@@ -67,10 +74,17 @@ def main():
             print(f"{tool['name']:18} {str(tool['available']):9} {tool['version'] or tool['error']}")
         return
     os.umask(0o077)
-    print('ReconForge  |  Offline  |  Prepared by Sam')
+    print('ReconForge  |  Prepared by Sam')
     try:
         if args.action == "review":
             return rf_review.review(args.input, args.output)
+        if args.web:
+            safe_target = re.sub(r'[^a-zA-Z0-9_-]', '_', args.target)[:100]
+            folder = args.output / ('web-' + safe_target)
+            result = rf_web.run_web(args.target, args.scope, folder)
+            print(f"Scoped web baseline complete: {result['requests_sent']} GET requests")
+            print(folder)
+            return
         if args.target:
             safe_target = rf_recon.normalize_domain(args.target)
             folder = args.output / ('recon-' + safe_target.replace('.', '_'))
@@ -90,7 +104,6 @@ def main():
         report(folder)
     except (ValueError, KeyError, TypeError, OSError) as exc:
         parser.error(str(exc))
-
 
 if __name__ == '__main__':
     main()
