@@ -12,7 +12,7 @@ def normalize_domain(value: str) -> str:
     labels = value.split(".")
     if (len(value) > 253 or len(labels) < 2 or
             any(not label or len(label) > 63 or label.startswith("-") or label.endswith("-")
-                or not re.fullmatch(r"[a-z0-9-]+", label) for label in labels) or
+                or not all(ch.isalnum() or ch == "-" for ch in label) for label in labels) or
             not labels[-1].isalpha() or len(labels[-1]) < 2):
         raise ValueError("Target must be a fully-qualified DNS domain (for example example.com)")
     return value
