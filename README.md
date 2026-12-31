@@ -41,7 +41,7 @@ reconforge -t example.com
 reconforge -t example.com --passive
 ```
 
-The current passive workflow runs available Subfinder, Assetfinder and Amass passive enumeration adapters plus a certificate-transparency query to crt.sh. It deduplicates names, restricts accepted results to the requested DNS suffix, resolves discovered names, and saves raw source output and structured JSON/Markdown under a target-specific directory.
+The current passive workflow runs available Subfinder, Assetfinder and Amass passive enumeration adapters plus a certificate-transparency query to crt.sh. It deduplicates names, restricts accepted results to the requested DNS suffix, resolves discovered names, and saves raw source output and structured JSON/Markdown under a target-specific directory. External-tool execution uses fixed argument arrays (not a shell) and a per-tool timeout. Missing tools and command failures are recorded without aborting the other passive sources.
 
 No ports, HTTP endpoints, directories, credentials or application functions are tested by this command. DNS resolution sends ordinary DNS queries and the crt.sh adapter makes a public HTTPS request. Missing tools and source failures are retained in the report.
 
