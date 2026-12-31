@@ -1,48 +1,59 @@
 #!/usr/bin/env python3
-"""Local package inventory only."""
+"""Offline package inventory and reports."""
 import argparse
-import csv
+import html
 import json
 import os
-import platform
-import shutil
-import subprocess
-import tempfile
 from pathlib import Path
+import re
+import rf_inventory
 
 
-def packages():
-    binary = shutil.which('dpkg-query')
-    if not binary:
-        raise SystemExit('Missing dpkg-query. This inventory requires a Debian-based system.')
-    try:
-        data = subprocess.check_output(
-            [binary, '-W', '-f=${db:Status-Status}\\t${binary:Package}\\t${Version}\\n'],
-            text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError) as error:
-        raise SystemExit(f'Inventory failed: {error}')
-    return sorted([name, version] for status, name, version in
-                  (line.split('\t', 2) for line in data.splitlines()) if status == 'installed')
+def report(folder):
+    data = json.loads((folder/'inventory.json').read_text())
+    packages = data['packages']
+    if not isinstance(packages, dict) or len(packages) != data['installed_count']:
+        raise ValueError('Invalid package inventory')
+    lines = [f"Kernel {data['kernel']} | Python {data['python']} | {len(packages)} installed packages",
+             '', 'Package                                  Version']
+    lines.extend(f'{name:40} {version}' for name, version in sorted(packages.items()))
+    body = '\n'.join(lines)
+    page = ('<!doctype html><meta charset="utf-8"><title>ReconForge inventory</title>'
+            '<style>body{margin:4%;color:#14334a}pre{line-height:1.6;overflow:auto}</style>'
+            '<h1>ReconForge · Local inventory</h1><pre>' + html.escape(body) + '</pre>')
+    (folder/'report.html').write_text(page, encoding='utf-8')
+    (folder/'report.md').write_text('# ReconForge local inventory\n\n' +
+                                    ''.join('    '+line+'\n' for line in body.splitlines()))
+    print(lines[0], folder, sep='\n')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['inventory'])
+    parser.add_argument('action', nargs='?', choices=['inventory'])
+    parser.add_argument('--report', metavar='ID', help='Rebuild a local inventory report')
+    parser.add_argument('--list-modules', action='store_true')
     parser.add_argument('--output', type=Path, default=Path.home()/'.local/share/reconforge')
     args = parser.parse_args()
+    if sum([bool(args.action), args.report is not None, args.list_modules]) != 1:
+        parser.error('Choose inventory, --report ID or --list-modules')
+    if args.list_modules:
+        print('inventory   Local dpkg packages')
+        return
     os.umask(0o077)
     print('ReconForge  |  Local inventory  |  Prepared by Sam')
-    rows = packages()
-    args.output.mkdir(parents=True, exist_ok=True)
-    folder = Path(tempfile.mkdtemp(dir=args.output, prefix='inventory-'))
-    info = dict(kernel=platform.release(), python=platform.python_version(),
-                installed_count=len(rows), packages=dict(rows))
-    (folder/'inventory.json').write_text(json.dumps(info, indent=2))
-    with (folder/'packages.csv').open('w', newline='') as stream:
-        writer = csv.writer(stream)
-        writer.writerow(['package', 'version'])
-        writer.writerows(rows)
-    print(f'{len(rows)} installed packages | {folder}')
+    try:
+        if args.report is not None:
+            if not re.fullmatch(r'inventory-[a-zA-Z0-9_-]+', args.report):
+                parser.error('Expected an inventory directory name')
+            folder = args.output / args.report
+            if folder.is_symlink() or any((folder/path).is_symlink() for path in
+                                          ('inventory.json', 'report.html', 'report.md')):
+                parser.error('Symlinks are unsupported')
+        else:
+            folder = rf_inventory.collect(args.output)
+        report(folder)
+    except (ValueError, KeyError, TypeError, OSError) as exc:
+        parser.error(str(exc))
 
 
 if __name__ == '__main__':

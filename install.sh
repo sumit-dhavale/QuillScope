@@ -3,5 +3,11 @@ set -eu
 cd "$(dirname "$0")"
 python3 -c 'import sys; sys.version_info >= (3,9) or sys.exit("Python 3.9+ required")'
 command -v dpkg-query >/dev/null || { echo 'Missing dpkg-query' >&2; exit 1; }
-install -Dm755 reconforge "$HOME/.local/bin/reconforge"
+build=$(mktemp -d)
+trap 'rm -rf "$build"' EXIT
+mkdir "$build/src"
+cp reconforge "$build/src/__main__.py"
+cp rf_inventory.py "$build/src/"
+python3 -m zipapp "$build/src" -p "/usr/bin/env python3" -o "$build/app.pyz"
+install -Dm755 "$build/app.pyz" "$HOME/.local/bin/reconforge"
 echo 'Run ~/.local/bin/reconforge inventory'

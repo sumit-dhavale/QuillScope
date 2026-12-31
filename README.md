@@ -29,3 +29,13 @@ Keep reports private. Manually installed software may be absent. Inventory does 
 ## Verify or remove
 
 Run `sh tests/check.sh` from the checkout to test installation, report consistency and directory permissions in a temporary home. To uninstall, remove only `~/.local/bin/reconforge`.
+
+## Offline inventory reports
+
+Each inventory also produces report.html and report.md. Use the printed directory name as the ID for `reconforge --report ID` to render a saved inventory again, including older inventory.json files. For custom locations repeat the original `--output` parent directory. Use trusted local inventories only. Run `reconforge --list-modules` to see supported modules.
+
+## Coverage audit
+
+The original six files at fe9f4c3 provided a single dpkg command, installer, smoke test, README, license and ignore rules. The installer now bundles the independent rf_inventory module with the CLI. Tests cover package filtering, missing dependencies, timeouts, failed commands, report regeneration and invalid IDs.
+
+Target modes, scanner adapters, discovery, orchestration, recovery, scope enforcement, HexStrike and YesWeHack are absent. Reports describe local packages only. No active assessment or finding validation occurs.
