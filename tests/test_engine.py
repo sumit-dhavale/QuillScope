@@ -47,13 +47,13 @@ class ReconTests(unittest.TestCase):
             subprocess.run(["sh", str(root / "install.sh")], cwd=root, env=env, check=True)
             cli = Path(td) / ".local/bin/reconforge"
             result = subprocess.run([str(cli), "--list-modules"], text=True, capture_output=True, check=True)
-            for module in ("passive", "web", "crawl", "tls", "network", "assessment"):
+            for module in ("passive", "web", "crawl", "tls", "network", "nmap", "assessment"):
                 self.assertIn(module, result.stdout)
             result = subprocess.run([str(cli), "--check-tools"], text=True, capture_output=True, check=True)
             self.assertIn("subfinder", result.stdout)
             invalid = subprocess.run([str(cli), "-t", "https://example.com"], text=True, capture_output=True)
             self.assertNotEqual(invalid.returncode, 0)
-            for mode in ("--web", "--crawl", "--tls", "--network"):
+            for mode in ("--web", "--crawl", "--tls", "--network", "--nmap"):
                 missing_scope = subprocess.run([str(cli), mode, "-t", "https://example.com"], text=True, capture_output=True)
                 self.assertNotEqual(missing_scope.returncode, 0)
             report_dir = Path(td) / "sample-assessment"
