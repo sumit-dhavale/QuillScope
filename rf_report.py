@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
 def _load(folder: Path, filename: str):
     path = folder / filename
@@ -21,6 +22,10 @@ def _load(folder: Path, filename: str):
 def _md(value) -> str:
     return str(value).replace("\\", "\\\\").replace("`", "\\`").replace("|", "\\|").replace("\n", " ").replace("\r", " ")
 
+def _target_host(value: str) -> str:
+    parsed = urlsplit(value)
+    return (parsed.hostname or value).lower().rstrip(".")
+
 def build_assessment(folder: str | Path) -> dict:
     root = Path(folder)
     if root.is_symlink() or not root.is_dir():
@@ -30,9 +35,9 @@ def build_assessment(folder: str | Path) -> dict:
     crawl = _load(root, "crawl.json")
     if not any((recon, web, crawl)):
         raise ValueError("No ReconForge evidence found; expected recon.json, web.json or crawl.json")
-    targets = [item.get("target") for item in (recon, web, crawl) if item and item.get("target")]
-    if len(set(targets)) > 1:
-        raise ValueError("Evidence files refer to different targets; combine only matching assessment data")
+    targets = [item.get("target") for item in (web, crawl, recon) if item and item.get("target")]
+    if len({_target_host(value) for value in targets}) > 1:
+        raise ValueError("Evidence files refer to different target hosts; combine only matching assessment data")
     observations = web.get("observations", []) if web else []
     endpoints = crawl.get("endpoints", []) if crawl else []
     pages = crawl.get("pages", []) if crawl else []
@@ -77,8 +82,16 @@ def build_assessment(folder: str | Path) -> dict:
     lines += ["", "## Forms", ""]
     lines += [f"- `{_md(item.get('action', ''))}` — {item.get('method', 'UNKNOWN')} — fields: {', '.join(_md(p) for p in item.get('fields', [])) or 'none'}" for item in result["forms"]] or ["- No forms discovered."]
     lines += ["", "## Automated configuration observations", ""]
-    lines += [f"### {_md(item.get('title', 'Observation'))}", f"- Severity label: {_md(item.get('severity', 'informational'))}", f"- Evidence: {_md(item.get('evidence', ''))}", f"- Remediation: {_md(item.get('remediation', ''))}", f"- URL: `{_md(item.get('url', ''))}`", "" ] for item in observations]
-    if not observations:
+    if observations:
+        for item in observations:
+            lines += [
+                f"### {_md(item.get('title', 'Observation'))}",
+                f"- Severity label: {_md(item.get('severity', 'informational'))}",
+                f"- Evidence: {_md(item.get('evidence', ''))}",
+                f"- Remediation: {_md(item.get('remediation', ''))}",
+                f"- URL: `{_md(item.get('url', ''))}`", "",
+            ]
+    else:
         lines.append("- No automated observations were recorded.")
     lines += ["", "## Collection errors", ""]
     errors = result["source_errors"]
