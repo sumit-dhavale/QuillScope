@@ -2,7 +2,7 @@
 
 **Prepared by Sam** · Modular reconnaissance, web assessment and evidence management for Parrot OS, Kali Linux and Debian.
 
-ReconForge combines local package inventory, analyst-evidence review, security-tool discovery, passive domain intelligence, scoped HTTP checks, bounded crawling and consolidated evidence reporting.
+ReconForge combines local package inventory, analyst-evidence review, security-tool discovery, passive domain intelligence, scoped HTTP checks, bounded crawling, TLS inspection, explicit TCP reachability checks and consolidated reporting.
 
 ## Install
 
@@ -60,17 +60,43 @@ reconforge --crawl -t https://staging.example.com/ --scope scope.json
 
 The crawler is limited by `max_pages`, `max_js_files`, `max_depth` and `timeout_seconds`. It discovers same-origin links, JavaScript assets, URL paths, query parameter names and HTML form fields without submitting forms. Query values are not saved and query-bearing URLs are not requested. External origins are excluded. Redirects are not followed.
 
+### TLS inspection
+
+```sh
+reconforge --tls -t https://staging.example.com/ --scope scope.json
+```
+
+Performs a normal certificate-verified TLS handshake and records the negotiated TLS version, cipher, certificate subject/issuer, validity dates and SANs. It does not bypass certificate verification.
+
+### TCP reachability checks
+
+Add only the exact IP addresses and ports you are authorised to test to the scope manifest:
+
+```json
+"network_addresses": ["203.0.113.10"],
+"network_ports": [80, 443, 8080],
+"network_timeout_seconds": 2
+```
+
+Then run:
+
+```sh
+reconforge --network -t https://staging.example.com/ --scope scope.json
+```
+
+This performs TCP connect checks only, against the explicit IP/port pairs. It does not perform service fingerprinting or send exploit payloads. The documentation IP above is a placeholder; replace it with an authorised address.
+
 ### Consolidated assessment report
 
-Run the web baseline and crawler using the same target and output directory, then generate a combined evidence report:
+Run the desired modes with the same target and output directory, then generate a combined report:
 
 ```sh
 reconforge --assessment-report ~/.local/share/reconforge/assessment-https___staging_example_com_
 ```
 
-Creates `assessment.json`, `assessment.md` and `assessment.html`. It combines available passive, web and crawl evidence, checks that evidence targets match, and keeps automated observations separate from confirmed findings.
+Creates `assessment.json`, `assessment.md` and `assessment.html`, combining available passive, web, crawl, TLS and network evidence. Evidence from different target hosts is rejected.
 
-Scope schema:
+## Scope schema
 
 ```json
 {
@@ -80,11 +106,14 @@ Scope schema:
   "timeout_seconds": 8,
   "max_pages": 10,
   "max_js_files": 10,
-  "max_depth": 2
+  "max_depth": 2,
+  "network_addresses": ["203.0.113.10"],
+  "network_ports": [80, 443, 8080],
+  "network_timeout_seconds": 2
 }
 ```
 
-Allowed limits: `max_requests` 1–20, `timeout_seconds` 1–30, `max_pages` 1–30, `max_js_files` 0–30 and `max_depth` 0–5. Exact origins include scheme and optional port; subdomains and alternate ports are not implicitly authorised.
+Allowed limits: `max_requests` 1–20, `timeout_seconds` 1–30, `max_pages` 1–30, `max_js_files` 0–30, `max_depth` 0–5, `network_timeout_seconds` 1–5, at most 16 network IPs and 32 network ports. Exact origins include scheme and optional port; subdomains and alternate ports are not implicitly authorised.
 
 ### Analyst evidence review
 
@@ -103,10 +132,12 @@ This offline feature summarizes redacted analyst records. Classifications are su
 | Passive subdomain collection and DNS resolution | Implemented |
 | Scope manifest and exact-origin enforcement | Implemented |
 | Bounded HTTP baseline and configuration observations | Implemented |
-| Same-origin crawler and JavaScript/API endpoint inventory | Implemented (bounded, no form submission) |
+| Same-origin crawler and JavaScript/API endpoint inventory | Implemented |
+| Verified TLS certificate/session inspection | Implemented |
+| Explicit-IP/port TCP reachability checks | Implemented |
 | Consolidated JSON/Markdown/HTML assessment report | Implemented |
 | Active parameter testing and vulnerability validation | Planned |
-| TLS/service and network enumeration | Not implemented |
+| Service fingerprinting and Nmap integration | Not implemented |
 | Nuclei integration and resumable orchestration | Not implemented |
 | HexStrike MCP and YesWeHack | Not integrated |
 
