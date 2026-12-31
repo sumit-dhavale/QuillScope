@@ -50,6 +50,7 @@ class ReconTests(unittest.TestCase):
             self.assertIn("passive", result.stdout)
             self.assertIn("web", result.stdout)
             self.assertIn("crawl", result.stdout)
+            self.assertIn("assessment", result.stdout)
             result = subprocess.run([str(cli), "--check-tools"], text=True, capture_output=True, check=True)
             self.assertIn("subfinder", result.stdout)
             invalid = subprocess.run([str(cli), "-t", "https://example.com"], text=True, capture_output=True)
@@ -58,6 +59,12 @@ class ReconTests(unittest.TestCase):
             self.assertNotEqual(missing_scope.returncode, 0)
             missing_crawl_scope = subprocess.run([str(cli), "--crawl", "-t", "https://example.com"], text=True, capture_output=True)
             self.assertNotEqual(missing_crawl_scope.returncode, 0)
+            report_dir = Path(td) / "sample-assessment"
+            report_dir.mkdir()
+            (report_dir / "web.json").write_text(json.dumps({"target": "https://staging.example.com/", "checks": [], "observations": []}))
+            built = subprocess.run([str(cli), "--assessment-report", str(report_dir)], text=True, capture_output=True)
+            self.assertEqual(built.returncode, 0, built.stderr)
+            self.assertTrue((report_dir / "assessment.md").exists())
 
 if __name__ == "__main__":
     unittest.main()
