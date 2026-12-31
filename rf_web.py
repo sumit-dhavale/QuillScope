@@ -39,8 +39,8 @@ def run_web(target: str, scope_file: str | Path, output: str | Path) -> dict:
         try:
             response = _fetch(url, scope["timeout_seconds"])
             headers = response["headers"]
-            title_match = re.search(r"<title[^>]*>(.*?)</title\\s*>", response["body"], re.I | re.S)
-            title = re.sub(r"\\s+", " ", title_match.group(1)).strip()[:200] if title_match else None
+            title_match = re.search(r"<title[^>]*>(.*?)</title\s*>", response["body"], re.I | re.S)
+            title = re.sub(r"\s+", " ", title_match.group(1)).strip()[:200] if title_match else None
             results.append({
                 "url": url, "status": response["status"], "content_type": headers.get("content-type"),
                 "content_length_header": headers.get("content-length"), "body_bytes_read": response["body_bytes"],
@@ -65,5 +65,5 @@ def run_web(target: str, scope_file: str | Path, output: str | Path) -> dict:
             if row["redirect_location"]:
                 lines.append(f"- Redirect location (not followed): {row['redirect_location']}")
         lines.append("")
-    (folder / "web.md").write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+    (folder / "web.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return data
