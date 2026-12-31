@@ -92,17 +92,72 @@ def export(rows, base):
     return folder
 
 
+def quick(base):
+    inbox = base / 'inbox'
+    inbox.mkdir(exist_ok=True)
+    print(f'  Local exports  {inbox}\n')
+    while True:
+        target = input('  Target  ›  ').strip().lower().rstrip('.')
+        if not target:
+            return
+        if len(target) <= 253 and all(re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', part)
+                                      for part in target.split('.')):
+            break
+        print('  Enter a hostname or IPv4 address without a URL or port.')
+
+    db = sqlite3.connect(':memory:')
+    db.execute('CREATE TABLE evidence(project,source,asset,label,digest, UNIQUE(project,source,asset,label,digest))')
+    count = 0
+    for path in sorted(inbox.iterdir()):
+        if path.suffix.lower() not in ('.xml', '.jsonl') or path.is_symlink():
+            continue
+        try:
+            if not path.is_file() or path.stat().st_size > 16*1024**2:
+                raise ValueError()
+            ingest(db, target, path.read_bytes())
+            count += 1
+        except (ValueError, OSError, ET.ParseError, KeyError, TypeError, AttributeError, RecursionError):
+            print('  Skipped invalid or oversized input', ascii(path.name))
+    rows = [dict(project='Offline review', asset=target, scope='Exact host only',
+                 source=source, observation=label, sha256=digest)
+            for source, label, digest in db.execute(
+                'SELECT source,label,digest FROM evidence WHERE asset=? ORDER BY source,label,digest', (target,))]
+    db.close()
+    print(f'\n  {target}  /  {count} files read  /  {len(rows)} unverified record{"" if len(rows) == 1 else "s"}')
+    if not rows:
+        print('  No exact matches. Add sanitized XML or JSONL exports to the inbox and run again.')
+        return
+    for source in ('Burp', 'httpx', 'Nmap', 'Nuclei'):
+        total = sum(row['source'] == source for row in rows)
+        print(f'  {source:<10} {total:>5}')
+    print('\n  Report  › ', export(rows, base) / 'review.html')
+
+
+def banner():
+    title = ('\n  ╭──────────────────────────────────────╮\n'
+             '  │    Q U I L L S C O P E               │\n'
+             '  │    Prepared by Sam                   │\n'
+             '  ╰──────────────────────────────────────╯\n')
+    color = sys.stdout.isatty() and 'NO_COLOR' not in os.environ
+    print('\033[96m' + title + '\033[0m' if color else title)
+    print('  OFFLINE  /  Saved evidence only')
+
+
 def main():
     os.umask(0o077)
     base = Path.home()/'.local/share/quillscope'
     base.mkdir(parents=True, exist_ok=True)
+    banner()
+    if not sys.argv[1:]:
+        return quick(base)
+    if sys.argv[1:] != ['--projects']:
+        print('Usage: quillscope [--projects]')
+        return
     db = sqlite3.connect(base/'cases.db')
     db.executescript("""
     CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, scope TEXT, reference TEXT, created DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS evidence(project,source,asset,label,digest, UNIQUE(project,source,asset,label,digest));
     """)
-    title = 'QUILLSCOPE  /  Offline evidence review'
-    print('\033[96m'+title+'\033[0m' if sys.stdout.isatty() and 'NO_COLOR' not in os.environ else title)
     current = None
     while True:
         try:

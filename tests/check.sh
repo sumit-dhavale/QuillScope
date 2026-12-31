@@ -4,10 +4,10 @@ cd "$(dirname "$0")/.."
 HOME=$(mktemp -d)
 export HOME
 trap 'rm -rf "$HOME"' EXIT
-sh install.sh
+sh install.sh >/dev/null
 echo '<nmaprun><host><address addr="192.0.2.1" addrtype="ipv4"/></host></nmaprun>' > "$HOME/n.xml"
 echo '<issues><issue><host>https://demo.invalid</host><name>Example</name></issue></issues>' > "$HOME/b.xml"
-"$HOME/.local/bin/quillscope" <<EOF
+"$HOME/.local/bin/quillscope" --projects >/dev/null <<EOF
 1
 sample
 demo.invalid
@@ -37,3 +37,11 @@ for ext in ['md','html']:
     assert 'ExampleServer' in (folder/('review.'+ext)).read_text()
 print('Smoke test passed')
 PY
+base="$HOME/.local/share/quillscope"
+mkdir -p "$base/inbox"
+cp examples/demo.jsonl "$base/inbox/"
+printf 'DEMO.invalid.\n' | "$HOME/.local/bin/quillscope" > "$HOME/result"
+grep -q 'Prepared by Sam' "$HOME/result"
+grep -q '1 unverified record' "$HOME/result"
+printf 'absent.invalid\n' | "$HOME/.local/bin/quillscope" | grep -q 'No exact matches'
+echo "Offline target review passed"

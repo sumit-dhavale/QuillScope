@@ -26,7 +26,7 @@ If you already cloned the repository, update the existing checkout with `cd "$HO
 
 ### 3. Test, install and start
 
-Run as your normal user inside the project folder. The test uses temporary storage. After **Smoke test passed**, the installer copies the CLI to your user account. Choose 0 to quit.
+Run as your normal user inside the project folder. The test uses temporary storage. After **Smoke test passed**, the installer copies the CLI to your user account. Press Enter at the empty target prompt to quit.
 
 ~~~sh
 sh tests/check.sh &&
@@ -53,7 +53,24 @@ sh install.sh
 - **Portable use** — Run `python3 quillscope.py` from the source directory. Set NO_COLOR=1 to disable color.
 - **Uninstall** — Remove only `~/.local/bin/quillscope` to preserve your data.
 
-## First project
+## One-prompt review · Prepared by Sam
+
+Launch `~/.local/bin/quillscope` and enter a hostname or IPv4 address. The CLI reads local exports from `~/.local/share/quillscope/inbox` and creates HTML, CSV, JSON and Markdown reports for exact matches. No target is contacted. Press Enter on an empty line to exit.
+
+Try the included sample from the repository folder.
+
+~~~sh
+mkdir -p ~/.local/share/quillscope/inbox
+cp examples/demo.jsonl ~/.local/share/quillscope/inbox/
+~/.local/bin/quillscope
+~~~
+
+Enter `demo.invalid`. Expect one httpx record with the sample alone. Use only sanitized .xml and .jsonl files from one engagement at a time. The inbox combines matching records across files and stays separate from saved projects. A host match does not establish authorization.
+
+## Saved projects
+
+Run `~/.local/bin/quillscope --projects` for the original menu and project history.
+
 
 1. Choose 1 and enter a new ID such as training. Enter demo.invalid and DEMO at the next prompts.
 2. Choose 2 and enter examples/demo.jsonl from the project root.
