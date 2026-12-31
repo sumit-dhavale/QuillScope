@@ -7,6 +7,8 @@ import shutil
 import subprocess
 import urllib.parse
 import urllib.request
+from pathlib import Path
+
 def normalize_domain(value: str) -> str:
     value = value.strip().lower().rstrip(".")
     labels = value.split(".")
@@ -94,7 +96,7 @@ def run_passive(target: str, output: Path, timeout: int = 120) -> dict:
         "sources": {name: len(lines) for name, lines in raw.items()},
     }
     (output / "recon.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
-    md = [f"# ReconForge passive reconnaissance", f"Target: `{domain}`", f"Discovered hostnames: {len(assets)}", ""] 
+    md = [f"# ReconForge passive reconnaissance", f"Target: `{domain}`", f"Discovered hostnames: {len(assets)}", ""]
     md += [f"- `{host}`" for host in sorted(assets)]
     md += ["", "## DNS resolution", ""] + [f"- `{row['hostname']}`: {', '.join(row['addresses']) or 'no address'}" for row in resolved]
     md += ["", "## Collection errors", ""] + ([f"- {key}: {val}" for key, val in errors.items()] or ["- None reported"])
