@@ -12,6 +12,7 @@ import rf_tools
 import rf_recon
 import rf_web
 import rf_crawl
+import rf_report
 
 def report(folder):
     data = json.loads((folder/'inventory.json').read_text())
@@ -34,6 +35,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', nargs='?', choices=["inventory", "review"])
     parser.add_argument('--report', metavar='ID', help='Rebuild a local inventory report')
+    parser.add_argument('--assessment-report', type=Path, metavar='DIR', help='Build a combined report from ReconForge evidence in DIR')
     parser.add_argument('--list-modules', action='store_true')
     parser.add_argument('--check-tools', action='store_true')
     parser.add_argument('-t', '--target', help='Domain for passive mode or absolute URL for web modes')
@@ -46,7 +48,7 @@ def main():
     parser.add_argument('--output', type=Path, default=Path.home()/'.local/share/reconforge')
     parser.add_argument("--input", type=Path, help="Redacted review JSONL file")
     args = parser.parse_args()
-    if args.check_tools and (args.action or args.report or args.list_modules or args.target or args.web or args.crawl or args.scope):
+    if args.check_tools and (args.action or args.report or args.assessment_report or args.list_modules or args.target or args.web or args.crawl or args.scope):
         parser.error('--check-tools cannot be combined with another command')
     if args.target and args.action:
         parser.error('Target mode cannot be combined with inventory/review')
@@ -65,14 +67,15 @@ def main():
         parser.error('--passive requires -t/--target')
     if (args.action == "review") != (args.input is not None):
         parser.error("Use review with --input FILE")
-    if sum([bool(args.action), args.report is not None, args.list_modules, args.check_tools, bool(args.target)]) != 1:
-        parser.error('Choose inventory, review, -t TARGET, --check-tools, --report ID or --list-modules')
+    if sum([bool(args.action), args.report is not None, args.assessment_report is not None, args.list_modules, args.check_tools, bool(args.target)]) != 1:
+        parser.error('Choose inventory, review, -t TARGET, --check-tools, --report ID, --assessment-report DIR or --list-modules')
     if args.list_modules:
         print('inventory   Local dpkg packages')
         print('review      Summarize analyst evidence')
         print('passive     Passive subdomain and DNS reconnaissance')
-        print('web         Scope-gated HTTP baseline (GET only)')
+        print('web         Scope-gated HTTP baseline and config observations')
         print('crawl       Bounded same-origin crawling and JS/API endpoint inventory')
+        print('assessment  Combine recon, web and crawl evidence into reports')
         return
     if args.check_tools:
         print('Tool               Available  Version / status')
@@ -84,16 +87,21 @@ def main():
     try:
         if args.action == "review":
             return rf_review.review(args.input, args.output)
+        if args.assessment_report:
+            result = rf_report.build_assessment(args.assessment_report)
+            print(f"Assessment report generated for {result['target']}")
+            print(args.assessment_report)
+            return
         if args.web:
             safe_target = re.sub(r'[^a-zA-Z0-9_-]', '_', args.target)[:100]
-            folder = args.output / ('web-' + safe_target)
+            folder = args.output / ('assessment-' + safe_target)
             result = rf_web.run_web(args.target, args.scope, folder)
             print(f"Scoped web baseline complete: {result['requests_sent']} GET requests")
             print(folder)
             return
         if args.crawl:
             safe_target = re.sub(r'[^a-zA-Z0-9_-]', '_', args.target)[:100]
-            folder = args.output / ('crawl-' + safe_target)
+            folder = args.output / ('assessment-' + safe_target)
             result = rf_crawl.run_crawl(args.target, args.scope, folder)
             print(f"Crawl complete: {len(result['pages'])} pages, {len(result['javascript_files'])} JavaScript files, {len(result['endpoints'])} endpoints")
             print(folder)
