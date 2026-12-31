@@ -4,6 +4,7 @@ import argparse
 import html
 import json
 import os
+import re
 from pathlib import Path
 import re
 import rf_inventory
@@ -72,7 +73,8 @@ def main():
         if args.action == "review":
             return rf_review.review(args.input, args.output)
         if args.target:
-            folder = args.output / ('recon-' + args.target.lower().rstrip('.').replace('.', '_'))
+            safe_target = rf_recon.normalize_domain(args.target)
+            folder = args.output / ('recon-' + safe_target.replace('.', '_'))
             result = rf_recon.run_passive(args.target, folder)
             print(f"Passive reconnaissance complete: {len(result['subdomains'])} hostnames")
             print(folder)
