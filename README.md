@@ -1,53 +1,94 @@
 # ReconForge
 
-**Prepared by Sam** · Offline evidence review and package inventory for Parrot OS, Kali Linux and Debian.
+**Prepared by Sam** · Modular reconnaissance and evidence management for Parrot OS, Kali Linux and Debian.
 
-Export installed package versions, kernel release and Python version. Runs locally with Python 3.9+ and dpkg-query. No network scans or pip dependencies.
+ReconForge currently provides local package inventory, offline analyst-evidence review, local security-tool discovery, and a passive domain-intelligence workflow. It is designed for explicitly authorised security work. Active probing is not enabled in this milestone.
 
-## Install from GitHub
+## Install
 
-If needed, install dependencies with `sudo apt update && sudo apt install -y git python3 dpkg`. For private access, authenticate with GitHub CLI using `gh auth login` and `gh auth setup-git`.
+```sh
+git clone --branch reconforge-engine https://github.com/sumit-dhavale/QuillScope.git "$HOME/ReconForge"
+cd "$HOME/ReconForge"
+sh install.sh
+```
 
-~~~sh
-git clone --branch inventory-reports https://github.com/sumit-dhavale/QuillScope.git "$HOME/ReconForge" &&
-cd "$HOME/ReconForge" &&
-sh install.sh &&
-"$HOME/.local/bin/reconforge" inventory
-~~~
+The installer builds a self-contained Python zip application at `~/.local/bin/reconforge`. Python 3.9+ and `dpkg-query` are required for the retained inventory command. Reconnaissance adapters use optional external tools when installed.
 
-Already cloned? From the existing checkout run `git fetch origin && git switch inventory-reports && git pull --ff-only && sh install.sh`. The installer leaves existing reports and previous executables untouched. For a ZIP download, enter the extracted directory and run `sh install.sh`.
+## Commands
 
-## Review analyst records
+### Local package inventory
 
-From the checkout, try the synthetic example.
+```sh
+reconforge inventory
+```
 
-~~~sh
-~/.local/bin/reconforge review --input examples/review.jsonl
-~~~
+Writes private JSON and CSV data plus HTML and Markdown reports under `~/.local/share/reconforge`.
 
-Use one redacted JSON object per line per engagement. Supply printable strings for id, title, evidence (an opaque reference) and status (observation, potential or validated). Validated records require reviewer, impact and verification. These are human judgments. The CLI checks completeness only. Identical normalized records collapse by ID. Conflicting IDs stop the import. Extra fields are ignored.
+### Security tool discovery
 
-Each review writes private HTML, Markdown and JSON reports with an input SHA-256 digest under the printed directory. Use --output to select a parent folder. Keep original evidence secure outside Git. To refresh a review, rerun with a corrected file.
+```sh
+reconforge --check-tools
+reconforge --list-modules
+```
 
-## Inventory reports
+The registry checks whether supported binaries are on PATH and records the first version/help output line. A detected binary is not proof that every feature or invocation is compatible.
 
-Each run creates a private directory under `~/.local/share/reconforge`. Choose a different parent folder with `~/.local/bin/reconforge inventory --output "$HOME/reports"`.
+### Passive reconnaissance
 
-- **inventory.json** contains the kernel release, Python version, package count and versions.
-- **packages.csv** lists the installed dpkg packages and versions.
+```sh
+reconforge -t example.com
+# equivalent explicit mode
+reconforge -t example.com --passive
+```
 
-Keep reports private. Manually installed software may be absent. Inventory does not determine whether packages are vulnerable.
+The current passive workflow runs available Subfinder, Assetfinder and Amass passive enumeration adapters plus a certificate-transparency query to crt.sh. It deduplicates names, restricts accepted results to the requested DNS suffix, resolves discovered names, and saves raw source output and structured JSON/Markdown under a target-specific directory.
 
-## Verify or remove
+No ports, HTTP endpoints, directories, credentials or application functions are tested by this command. DNS resolution sends ordinary DNS queries and the crt.sh adapter makes a public HTTPS request. Missing tools and source failures are retained in the report.
 
-Run `sh tests/check.sh` from the checkout to test installation, report consistency and directory permissions in a temporary home. To uninstall, remove only `~/.local/bin/reconforge`.
+### Analyst evidence review
 
-## Offline inventory reports
+```sh
+reconforge review --input examples/review.jsonl
+```
 
-Each inventory also produces report.html and report.md. Use the printed directory name as the ID for `reconforge --report ID` to render a saved inventory again, including older inventory.json files. For custom locations repeat the original `--output` parent directory. Use trusted local inventories only. Run `reconforge --list-modules` to see supported modules.
+This offline feature summarizes redacted analyst records in HTML, Markdown and JSON. Classifications are supplied by the reviewer; the program does not independently validate findings.
 
-## Coverage audit
+### Report regeneration
 
-The original six files at fe9f4c3 provided a single dpkg command, installer, smoke test, README, license and ignore rules. The installer now bundles the independent rf_inventory module with the CLI. Tests cover package filtering, missing dependencies, timeouts, failed commands, report regeneration and invalid IDs.
+```sh
+reconforge --report inventory-ID
+```
 
-Target modes, scanner adapters, discovery, orchestration, recovery, scope enforcement, HexStrike and YesWeHack are absent. Review reports summarize supplied records. No active assessment or finding validation occurs.
+Use the inventory directory name printed by the inventory command. The `--output` parent must match the original inventory location.
+
+## Current implementation status
+
+| Capability | Status |
+|---|---|
+| Package inventory and offline review | Implemented |
+| Tool presence/version inventory | Implemented |
+| Passive subdomain collection | Implemented for Subfinder, Assetfinder, Amass and crt.sh |
+| DNS resolution and raw evidence storage | Implemented |
+| Live HTTP/technology detection | Not implemented |
+| TLS/service and network enumeration | Not implemented |
+| Web crawling, JavaScript and API discovery | Not implemented |
+| Nuclei vulnerability checks | Not implemented |
+| Scope import/enforcement and resumable orchestration | Not implemented |
+| HexStrike MCP and YesWeHack | Not integrated |
+
+The `--web`, `--network` and `--full` flags are reserved and deliberately rejected. Do not treat a discovered hostname as authorised scope. Active modules will require an explicit scope record, exclusions and a verified authorisation gate before they are implemented.
+
+## Testing
+
+```sh
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+sh tests/check.sh
+```
+
+GitHub Actions runs Python compilation, the new unit tests and the existing regression suite on pushes and pull requests.
+
+Tests use mocked tool outputs and local fixtures. They do not run reconnaissance against public targets.
+
+## Data handling
+
+Run outputs are created with a restrictive umask. Treat raw reconnaissance results and reports as potentially sensitive. Keep them out of version control and share only after review and redaction.
