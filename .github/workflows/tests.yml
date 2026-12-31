@@ -20,3 +20,17 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Run existing regression suite
         run: sh tests/check.sh
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+      - name: Compile and verify installation on minimum Python
+        run: |
+          python -m compileall -q .
+          tmp_home="$(mktemp -d)"
+          HOME="$tmp_home" sh install.sh
+          HOME="$tmp_home" "$tmp_home/.local/bin/reconforge" --list-modules
+          HOME="$tmp_home" "$tmp_home/.local/bin/reconforge" --check-tools
