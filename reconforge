@@ -15,6 +15,7 @@ import rf_web
 import rf_crawl
 import rf_tls
 import rf_network
+import rf_nmap
 import rf_report
 
 def report(folder):
@@ -47,18 +48,19 @@ def main():
     parser.add_argument('--crawl', action='store_true', help='Crawl same-origin pages and inventory JS/API endpoints')
     parser.add_argument('--tls', action='store_true', help='Inspect verified TLS certificate and negotiated session')
     parser.add_argument('--network', action='store_true', help='Check explicitly scoped IP/port TCP reachability')
+    parser.add_argument('--nmap', action='store_true', help='Run low-rate Nmap service discovery on explicit IP/port scope')
     parser.add_argument('--scope', type=Path, help='JSON scope manifest required for active web/TLS/network modes')
     parser.add_argument('--full', action='store_true', help='Reserved; full workflow unavailable')
     parser.add_argument('--output', type=Path, default=Path.home()/'.local/share/reconforge')
     parser.add_argument("--input", type=Path, help="Redacted review JSONL file")
     args = parser.parse_args()
-    if args.check_tools and (args.action or args.report or args.assessment_report or args.list_modules or args.target or args.web or args.crawl or args.tls or args.network or args.scope):
+    if args.check_tools and (args.action or args.report or args.assessment_report or args.list_modules or args.target or args.web or args.crawl or args.tls or args.network or args.nmap or args.scope):
         parser.error('--check-tools cannot be combined with another command')
     if args.target and args.action:
         parser.error('Target mode cannot be combined with inventory/review')
-    modes = [args.web, args.crawl, args.tls, args.network]
+    modes = [args.web, args.crawl, args.tls, args.network, args.nmap]
     if sum(modes) > 1:
-        parser.error('Choose only one active mode: --web, --crawl, --tls or --network')
+        parser.error('Choose only one active mode: --web, --crawl, --tls, --network or --nmap')
     active = any(modes)
     if active and (not args.target or not args.scope):
         parser.error('Active modes require -t/--target URL and --scope FILE')
@@ -82,6 +84,7 @@ def main():
         print('crawl       Bounded same-origin crawling and JS/API endpoint inventory')
         print('tls         Verified TLS certificate and session inspection')
         print('network     Explicit-IP/port TCP reachability checks')
+        print('nmap        Explicit-scope Nmap TCP service discovery')
         print('assessment  Combine recon, web, crawl, TLS and network evidence')
         return
     if args.check_tools:
@@ -124,6 +127,11 @@ def main():
         if args.network:
             result = rf_network.run_network(args.target, args.scope, folder)
             print(f"TCP checks complete: {result['attempts']} address/port pairs")
+            print(folder)
+            return
+        if args.nmap:
+            result = rf_nmap.run_nmap(args.target, args.scope, folder)
+            print(f"Nmap service discovery: {result['status']}")
             print(folder)
             return
         if args.target:
