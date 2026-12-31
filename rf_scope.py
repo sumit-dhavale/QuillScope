@@ -74,6 +74,8 @@ def load_scope(path: str | Path) -> dict:
         raise ValueError("network_ports must contain integers from 1 to 65535")
     if len(set(ports)) != len(ports):
         raise ValueError("network_ports must be unique")
+    if len(result["network_addresses"]) * len(ports) > 32:
+        raise ValueError("The network scope may contain at most 32 address/port pairs")
     result["network_ports"] = sorted(ports)
     return result
 
