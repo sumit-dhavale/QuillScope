@@ -47,18 +47,15 @@ class ReconTests(unittest.TestCase):
             subprocess.run(["sh", str(root / "install.sh")], cwd=root, env=env, check=True)
             cli = Path(td) / ".local/bin/reconforge"
             result = subprocess.run([str(cli), "--list-modules"], text=True, capture_output=True, check=True)
-            self.assertIn("passive", result.stdout)
-            self.assertIn("web", result.stdout)
-            self.assertIn("crawl", result.stdout)
-            self.assertIn("assessment", result.stdout)
+            for module in ("passive", "web", "crawl", "tls", "network", "assessment"):
+                self.assertIn(module, result.stdout)
             result = subprocess.run([str(cli), "--check-tools"], text=True, capture_output=True, check=True)
             self.assertIn("subfinder", result.stdout)
             invalid = subprocess.run([str(cli), "-t", "https://example.com"], text=True, capture_output=True)
             self.assertNotEqual(invalid.returncode, 0)
-            missing_scope = subprocess.run([str(cli), "--web", "-t", "https://example.com"], text=True, capture_output=True)
-            self.assertNotEqual(missing_scope.returncode, 0)
-            missing_crawl_scope = subprocess.run([str(cli), "--crawl", "-t", "https://example.com"], text=True, capture_output=True)
-            self.assertNotEqual(missing_crawl_scope.returncode, 0)
+            for mode in ("--web", "--crawl", "--tls", "--network"):
+                missing_scope = subprocess.run([str(cli), mode, "-t", "https://example.com"], text=True, capture_output=True)
+                self.assertNotEqual(missing_scope.returncode, 0)
             report_dir = Path(td) / "sample-assessment"
             report_dir.mkdir()
             (report_dir / "web.json").write_text(json.dumps({"target": "https://staging.example.com/", "checks": [], "observations": []}))
