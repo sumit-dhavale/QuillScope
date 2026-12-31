@@ -7,12 +7,12 @@ ReconForge combines local package inventory, analyst-evidence review, security-t
 ## Install
 
 ```sh
-git clone --branch reconforge-engine https://github.com/sumit-dhavale/QuillScope.git "$HOME/ReconForge"
+git clone https://github.com/sumit-dhavale/QuillScope.git "$HOME/ReconForge"
 cd "$HOME/ReconForge"
 sh install.sh
 ```
 
-The installer builds a self-contained Python zip application at `~/.local/bin/reconforge`. Python 3.9+ and `dpkg-query` are required for the retained inventory command.
+The default `main` branch contains the complete ReconForge CLI. The installer builds a self-contained Python zip application at `~/.local/bin/reconforge`. Python 3.9+ and `dpkg-query` are required for the retained inventory command. After installation, run `reconforge --help` to see all available actions and options.
 
 ## Commands
 
