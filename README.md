@@ -2,7 +2,7 @@
 
 **Prepared by Sam** · Modular reconnaissance, web assessment and evidence management for Parrot OS, Kali Linux and Debian.
 
-ReconForge combines local package inventory, analyst-evidence review, security-tool discovery, passive domain intelligence, scoped HTTP checks and bounded same-origin crawling.
+ReconForge combines local package inventory, analyst-evidence review, security-tool discovery, passive domain intelligence, scoped HTTP checks, bounded crawling and consolidated evidence reporting.
 
 ## Install
 
@@ -44,15 +44,13 @@ Uses available Subfinder, Assetfinder and Amass passive enumeration adapters plu
 
 ### Scoped web baseline
 
-Create a scope manifest from the example and replace the sample origin with the exact origin you are authorised to test:
-
 ```sh
 cp examples/scope.example.json scope.json
 nano scope.json
-reconforge --web -t https://staging.example.com --scope scope.json
+reconforge --web -t https://staging.example.com/ --scope scope.json
 ```
 
-The web baseline makes a bounded number of GET requests to the supplied target path, `robots.txt`, `sitemap.xml` and `.well-known/security.txt`. It records status codes, page title, content type, selected response headers and redirect locations. It does not follow redirects, submit forms, authenticate, fuzz parameters or send exploit payloads.
+Makes bounded GET requests to the supplied target path, `robots.txt`, `sitemap.xml` and `.well-known/security.txt`. It records status codes, title, content type, selected response headers, redirect locations and cookie attribute metadata without storing cookie values. It reports configuration observations such as missing security headers, wildcard CORS and cookie attributes. These are informational observations, not confirmed vulnerabilities.
 
 ### Same-origin crawling and endpoint discovery
 
@@ -60,7 +58,17 @@ The web baseline makes a bounded number of GET requests to the supplied target p
 reconforge --crawl -t https://staging.example.com/ --scope scope.json
 ```
 
-The crawler is limited by `max_pages`, `max_js_files`, `max_depth` and `timeout_seconds` in the scope manifest. It discovers same-origin links, JavaScript assets, URL paths and query parameter names, and records HTML form actions and input names without submitting forms. Query values are not saved and query-bearing URLs are not requested. External origins are excluded. Redirects are not followed.
+The crawler is limited by `max_pages`, `max_js_files`, `max_depth` and `timeout_seconds`. It discovers same-origin links, JavaScript assets, URL paths, query parameter names and HTML form fields without submitting forms. Query values are not saved and query-bearing URLs are not requested. External origins are excluded. Redirects are not followed.
+
+### Consolidated assessment report
+
+Run the web baseline and crawler using the same target and output directory, then generate a combined evidence report:
+
+```sh
+reconforge --assessment-report ~/.local/share/reconforge/assessment-https___staging_example_com_
+```
+
+Creates `assessment.json`, `assessment.md` and `assessment.html`. It combines available passive, web and crawl evidence, checks that evidence targets match, and keeps automated observations separate from confirmed findings.
 
 Scope schema:
 
@@ -86,14 +94,6 @@ reconforge review --input examples/review.jsonl
 
 This offline feature summarizes redacted analyst records. Classifications are supplied by the reviewer; the program does not independently validate findings.
 
-### Report regeneration
-
-```sh
-reconforge --report inventory-ID
-```
-
-Use the inventory directory name printed by the inventory command.
-
 ## Current implementation status
 
 | Capability | Status |
@@ -102,15 +102,15 @@ Use the inventory directory name printed by the inventory command.
 | Tool presence/version inventory | Implemented |
 | Passive subdomain collection and DNS resolution | Implemented |
 | Scope manifest and exact-origin enforcement | Implemented |
-| Bounded HTTP baseline and response evidence | Implemented |
+| Bounded HTTP baseline and configuration observations | Implemented |
 | Same-origin crawler and JavaScript/API endpoint inventory | Implemented (bounded, no form submission) |
-| Parameter discovery and controlled input testing | Planned |
-| Vulnerability validation modules (IDOR, XSS, SQLi, SSRF, etc.) | Planned |
+| Consolidated JSON/Markdown/HTML assessment report | Implemented |
+| Active parameter testing and vulnerability validation | Planned |
 | TLS/service and network enumeration | Not implemented |
 | Nuclei integration and resumable orchestration | Not implemented |
 | HexStrike MCP and YesWeHack | Not integrated |
 
-The crawler is an endpoint discovery feature, not a vulnerability scanner. Vulnerability testing modules will require explicit scope, conservative request limits, validation and evidence handling.
+ReconForge does not currently claim to find or validate SQL injection, XSS, IDOR, SSRF or other exploit classes. Those require separate, scope-gated modules with controlled test cases and reproducible evidence.
 
 ## Testing
 
