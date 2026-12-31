@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 import rf_recon
 import rf_tools
+import subprocess
 
 class ReconTests(unittest.TestCase):
     def test_target_validation(self):
@@ -38,6 +39,19 @@ class ReconTests(unittest.TestCase):
             record = rf_tools.inspect_tool("nmap", "nmap", ["--version"])
         self.assertFalse(record.available)
         self.assertIsNotNone(record.error)
+
+    def test_installed_zipapp_has_recon_modules(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as td:
+            env = dict(__import__("os").environ, HOME=td)
+            subprocess.run(["sh", str(root / "install.sh")], cwd=root, env=env, check=True)
+            cli = Path(td) / ".local/bin/reconforge"
+            result = subprocess.run([str(cli), "--list-modules"], text=True, capture_output=True, check=True)
+            self.assertIn("passive", result.stdout)
+            result = subprocess.run([str(cli), "--check-tools"], text=True, capture_output=True, check=True)
+            self.assertIn("subfinder", result.stdout)
+            invalid = subprocess.run([str(cli), "-t", "https://example.com"], text=True, capture_output=True)
+            self.assertNotEqual(invalid.returncode, 0)
 
 if __name__ == "__main__":
     unittest.main()
