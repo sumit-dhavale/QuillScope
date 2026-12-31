@@ -1,4 +1,5 @@
 __pycache__/
-*.db*
-review-*/
 .env
+inventory-*/
+packages.csv
+inventory.json
