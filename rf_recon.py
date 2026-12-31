@@ -10,10 +10,14 @@ import urllib.request
 def normalize_domain(value: str) -> str:
     value = value.strip().lower().rstrip(".")
     labels = value.split(".")
-    if (len(value) > 253 or len(labels) < 2 or
-            any(not label or len(label) > 63 or label.startswith("-") or label.endswith("-")
-                or not all(ch.isalnum() or ch == "-" for ch in label) for label in labels) or
-            not labels[-1].isalpha() or len(labels[-1]) < 2):
+    if len(value) > 253 or len(labels) < 2:
+        raise ValueError("Target must be a fully-qualified DNS domain (for example example.com)")
+    for label in labels:
+        if not label or len(label) > 63 or label[0] == "-" or label[-1] == "-":
+            raise ValueError("Target must be a fully-qualified DNS domain (for example example.com)")
+        if any(not (ch.isascii() and (ch.isalnum() or ch == "-")) for ch in label):
+            raise ValueError("Target must be a fully-qualified DNS domain (for example example.com)")
+    if not labels[-1].isalpha() or len(labels[-1]) < 2:
         raise ValueError("Target must be a fully-qualified DNS domain (for example example.com)")
     return value
 
