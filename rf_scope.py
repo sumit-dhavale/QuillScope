@@ -1,5 +1,6 @@
-"""Strict origin allowlist for ReconForge's active web checks."""
+"""Strict origin and network allowlist for ReconForge."""
 from __future__ import annotations
+import ipaddress
 import json
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -50,12 +51,30 @@ def load_scope(path: str | Path) -> dict:
         "max_pages": (data.get("max_pages", 10), 1, 30),
         "max_js_files": (data.get("max_js_files", 10), 0, 30),
         "max_depth": (data.get("max_depth", 2), 0, 5),
+        "network_timeout_seconds": (data.get("network_timeout_seconds", 2), 1, 5),
     }
     result = {"schema_version": 1, "origins": allowed}
     for key, (value, low, high) in limits.items():
         if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
             raise ValueError(f"{key} must be an integer between {low} and {high}")
         result[key] = value
+    addresses = data.get("network_addresses", [])
+    ports = data.get("network_ports", [])
+    if not isinstance(addresses, list) or len(addresses) > 16:
+        raise ValueError("network_addresses must be a list with at most 16 IP addresses")
+    try:
+        result["network_addresses"] = sorted({str(ipaddress.ip_address(item)) for item in addresses if isinstance(item, str)})
+    except ValueError as exc:
+        raise ValueError("network_addresses must contain valid IP address strings") from exc
+    if len(result["network_addresses"]) != len(addresses):
+        raise ValueError("network_addresses must contain unique IP address strings")
+    if not isinstance(ports, list) or not ports or len(ports) > 32:
+        raise ValueError("network_ports must be a non-empty list with at most 32 ports for --network")
+    if any(not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535 for port in ports):
+        raise ValueError("network_ports must contain integers from 1 to 65535")
+    if len(set(ports)) != len(ports):
+        raise ValueError("network_ports must be unique")
+    result["network_ports"] = sorted(ports)
     return result
 
 def authorize_url(url: str, scope: dict, allow_query: bool = False) -> str:
