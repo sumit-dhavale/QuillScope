@@ -2,7 +2,7 @@
 
 **Prepared by Sam** · Modular reconnaissance, web assessment and evidence management for Parrot OS, Kali Linux and Debian.
 
-ReconForge combines local package inventory, analyst-evidence review, security-tool discovery, passive domain intelligence, scoped HTTP checks, bounded crawling, TLS inspection, explicit TCP reachability checks and consolidated reporting.
+ReconForge combines local package inventory, analyst-evidence review, security-tool discovery, passive domain intelligence, scoped HTTP checks, bounded crawling, TLS inspection, explicit TCP reachability checks, Nmap service discovery and consolidated reporting.
 
 ## Install
 
@@ -85,9 +85,17 @@ reconforge --network -t https://staging.example.com/ --scope scope.json
 
 This performs TCP connect checks only, against explicit IP/port pairs. It does not perform service fingerprinting or send exploit payloads. At most 32 address/port pairs are accepted. The documentation IP above is a placeholder; replace it with an authorised address.
 
+### Nmap service discovery
+
+```sh
+reconforge --nmap -t https://staging.example.com/ --scope scope.json
+```
+
+Uses Nmap TCP connect scanning and light service-version detection only on the explicit IP/port allowlist. It uses low-rate timing, one retry and a host timeout. It does not run NSE scripts, vulnerability scripts, UDP scans or unrestricted port ranges. Nmap must be installed and available on PATH.
+
 ### Consolidated assessment report
 
-All modes write to the same target-specific directory. For example, after running passive recon, web, crawl, TLS and network modes for the same host:
+All modes write to the same target-specific directory. After running the modes you need for the same host:
 
 ```sh
 reconforge --assessment-report ~/.local/share/reconforge/assessment-staging_example_com
@@ -112,7 +120,7 @@ Creates `assessment.json`, `assessment.md` and `assessment.html`, combining avai
 }
 ```
 
-Allowed limits: `max_requests` 1–20, `timeout_seconds` 1–30, `max_pages` 1–30, `max_js_files` 0–30, `max_depth` 0–5, `network_timeout_seconds` 1–5, at most 16 network IPs and 32 ports, with no more than 32 address/port pairs. Network IPs and ports are optional unless `--network` is used. Exact origins include scheme and optional port; subdomains and alternate ports are not implicitly authorised.
+Allowed limits: `max_requests` 1–20, `timeout_seconds` 1–30, `max_pages` 1–30, `max_js_files` 0–30, `max_depth` 0–5, `network_timeout_seconds` 1–5, at most 16 network IPs and 32 ports, with no more than 32 address/port pairs. Network IPs and ports are optional unless `--network` or `--nmap` is used. Exact origins include scheme and optional port; subdomains and alternate ports are not implicitly authorised.
 
 ### Analyst evidence review
 
@@ -134,9 +142,9 @@ This offline feature summarizes redacted analyst records. Classifications are su
 | Same-origin crawler and JavaScript/API endpoint inventory | Implemented |
 | Verified TLS certificate/session inspection | Implemented |
 | Explicit-IP/port TCP reachability checks | Implemented |
+| Nmap TCP service discovery on explicit scope | Implemented |
 | Consolidated JSON/Markdown/HTML assessment report | Implemented |
 | Active parameter testing and vulnerability validation | Planned |
-| Service fingerprinting and Nmap integration | Not implemented |
 | Nuclei integration and resumable orchestration | Not implemented |
 | HexStrike MCP and YesWeHack | Not integrated |
 
