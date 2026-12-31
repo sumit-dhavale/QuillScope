@@ -2,19 +2,56 @@
 
 An offline terminal notebook for reviewing security evidence. Group observations by project, compare hosts with a declared list and export private reports. No network requests, API keys or pip packages.
 
-## Kali Linux and Parrot OS
+## Install from GitHub on Parrot OS or Kali Linux
 
-Use Python 3.9+ with SQLite. From the extracted folder or cloned repository run as your normal user.
+### 1. Check prerequisites
+
+Run `git --version` and `python3 --version`. If Git or Python 3.9+ with SQLite is missing, install the distribution packages.
 
 ~~~sh
-sudo apt update
-sudo apt install python3
-sh tests/check.sh
-sh install.sh
-~/.local/bin/quillscope
+sudo apt update && sudo apt install -y git python3
 ~~~
 
-Skip apt if Python is already installed. For a portable run use `python3 quillscope.py`. If the short command is missing, add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile. Set NO_COLOR=1 to disable color. Reinstall after updates. Uninstall by removing only the installed executable.
+### 2. Clone and enter the project
+
+For a private repository, sign in with an account that has access. Keep credentials out of the clone URL.
+
+~~~sh
+git clone https://github.com/sumit-dhavale/QuillScope.git "$HOME/QuillScope" &&
+cd "$HOME/QuillScope" &&
+ls install.sh tests/check.sh quillscope.py
+~~~
+
+If you already cloned the repository, update the existing checkout with `cd "$HOME/QuillScope" && git pull --ff-only` before testing.
+
+### 3. Test, install and start
+
+Run as your normal user inside the project folder. The test uses temporary storage. After **Smoke test passed**, the installer copies the CLI to your user account. Choose 0 to quit.
+
+~~~sh
+sh tests/check.sh &&
+sh install.sh &&
+"$HOME/.local/bin/quillscope"
+~~~
+
+### 4. Optional short command
+
+Run `export PATH="$HOME/.local/bin:$PATH"` for this terminal. For future terminals add that line once to `~/.bashrc` for Bash or `~/.zshrc` for Zsh. Run `quillscope` from any directory.
+
+### Updates and troubleshooting
+
+~~~sh
+cd "$HOME/QuillScope" &&
+git pull --ff-only &&
+sh tests/check.sh &&
+sh install.sh
+~~~
+
+- **Cannot open install.sh or tests/check.sh** — Run `pwd` and `find "$HOME/QuillScope" -name install.sh`. Change into the directory containing the script. If GitHub contains only a ZIP, extract it first. Maintainers should commit the extracted files at the repository root.
+- **Destination already exists** — Check `git -C "$HOME/QuillScope" remote -v` before updating. Keep unrelated folders intact.
+- **Command not found** — Try `"$HOME/.local/bin/quillscope"`. If missing, check the installation output above.
+- **Portable use** — Run `python3 quillscope.py` from the source directory. Set NO_COLOR=1 to disable color.
+- **Uninstall** — Remove only `~/.local/bin/quillscope` to preserve your data.
 
 ## First project
 
