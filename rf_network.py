@@ -8,8 +8,8 @@ import rf_scope
 def run_network(target: str, scope_file: str | Path, output: str | Path) -> dict:
     scope = rf_scope.load_scope(scope_file)
     rf_scope.authorize_url(target, scope)
-    if not scope["network_addresses"]:
-        raise ValueError("Add explicitly authorised IPs to network_addresses in the scope file")
+    if not scope["network_addresses"] or not scope["network_ports"]:
+        raise ValueError("Add explicitly authorised IPs and ports to network_addresses and network_ports in the scope file")
     results = []
     for address in scope["network_addresses"]:
         for port in scope["network_ports"]:
