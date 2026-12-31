@@ -7,13 +7,17 @@ import shutil
 import subprocess
 import urllib.parse
 import urllib.request
-DOMAIN_RE = re.compile(r"^(?=.{1,253}$)[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.?$")
+DOMAIN_RE = re.compile(r"^[a-zA-Z0-9.-]+$")
 
 DOMAIN_RE = re.compile(r"^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}\\.?$")
 
 def normalize_domain(value: str) -> str:
     value = value.strip().lower().rstrip(".")
-    if not DOMAIN_RE.fullmatch(value):
+    labels = value.split(".")
+    if (len(value) > 253 or len(labels) < 2 or
+            any(not label or len(label) > 63 or label.startswith("-") or label.endswith("-")
+                or not re.fullmatch(r"[a-z0-9-]+", label) for label in labels) or
+            not labels[-1].isalpha() or len(labels[-1]) < 2):
         raise ValueError("Target must be a fully-qualified DNS domain (for example example.com)")
     return value
 
