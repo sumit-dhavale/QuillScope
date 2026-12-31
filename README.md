@@ -53,6 +53,18 @@ sh install.sh
 - **Portable use** — Run `python3 quillscope.py` from the source directory. Set NO_COLOR=1 to disable color.
 - **Uninstall** — Remove only `~/.local/bin/quillscope` to preserve your data.
 
+## Local package inventory
+
+Run the integrated ReconForge inventory on Parrot, Kali or Debian with dpkg-query installed. No separate installation or root access is required.
+
+~~~sh
+~/.local/bin/quillscope inventory
+~~~
+
+Each run prints the path to a new private folder under `~/.local/share/quillscope`. To choose another parent directory, use `inventory --output "$HOME/reports"`. The folder contains **packages.csv** with package names and versions and **inventory.json** with the same data plus the installed count, kernel and Python versions.
+
+Only installed dpkg packages appear. Software installed manually may be absent. Keep these reports private. Inventory runs locally and does not modify saved evidence or contact any hosts.
+
 ## One-prompt review · Prepared by Sam
 
 Launch `~/.local/bin/quillscope` and enter a hostname or IPv4 address. The CLI reads local exports from `~/.local/share/quillscope/inbox` and creates HTML, CSV, JSON and Markdown reports for exact matches. No target is contacted. Press Enter on an empty line to exit.

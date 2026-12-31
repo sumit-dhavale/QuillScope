@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """Offline evidence register."""
+import argparse
+import platform
+import shutil
+import subprocess
 import csv
 import hashlib
 import html
@@ -140,19 +144,57 @@ def banner():
              '  ╰──────────────────────────────────────╯\n')
     color = sys.stdout.isatty() and 'NO_COLOR' not in os.environ
     print('\033[96m' + title + '\033[0m' if color else title)
-    print('  OFFLINE  /  Saved evidence only')
+    print('  OFFLINE  /  Local data only')
+
+
+def packages():
+    binary = shutil.which('dpkg-query')
+    if not binary:
+        raise SystemExit('Missing dpkg-query. This inventory requires a Debian-based system.')
+    try:
+        data = subprocess.check_output(
+            [binary, '-W', '-f=${db:Status-Status}\\t${binary:Package}\\t${Version}\\n'],
+            text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise SystemExit(f'Inventory failed: {error}')
+    return sorted([name, version] for status, name, version in
+                  (line.split('\t', 2) for line in data.splitlines()) if status == 'installed')
+
+
+def inventory(output):
+    rows = packages()
+    output.mkdir(parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(dir=output, prefix='inventory-'))
+    info = dict(kernel=platform.release(), python=platform.python_version(),
+                installed_count=len(rows), packages=dict(rows))
+    (folder/'inventory.json').write_text(json.dumps(info, indent=2))
+    with (folder/'packages.csv').open('w', newline='') as stream:
+        writer = csv.writer(stream)
+        writer.writerow(['package', 'version'])
+        writer.writerows(rows)
+    print(f'{len(rows)} installed packages | {folder}')
 
 
 def main():
     os.umask(0o077)
     base = Path.home()/'.local/share/quillscope'
     base.mkdir(parents=True, exist_ok=True)
+    parser = argparse.ArgumentParser(description="Review saved evidence or inventory local packages.")
+    parser.add_argument('--projects', action='store_true', help='Open the saved project menu')
+    commands = parser.add_subparsers(dest='command')
+    inv = commands.add_parser('inventory', help='Export installed dpkg packages')
+    inv.add_argument('--output', type=Path, default=base, help='Parent directory for private reports')
+    args = parser.parse_args()
     banner()
-    if not sys.argv[1:]:
+    if args.command == 'inventory':
+        if args.projects:
+            parser.error('Choose inventory or --projects separately')
+        try:
+            return inventory(args.output)
+        except OSError as error:
+            parser.error(str(error))
+    if not args.projects:
         return quick(base)
-    if sys.argv[1:] != ['--projects']:
-        print('Usage: quillscope [--projects]')
-        return
     db = sqlite3.connect(base/'cases.db')
     db.executescript("""
     CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, scope TEXT, reference TEXT, created DEFAULT CURRENT_TIMESTAMP);
