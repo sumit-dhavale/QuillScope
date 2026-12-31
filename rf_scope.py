@@ -45,8 +45,8 @@ def authorize_url(url: str, scope: dict) -> str:
     parsed = urlsplit(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError("Target must be an absolute http:// or https:// URL")
-    if parsed.username or parsed.password or parsed.fragment:
-        raise ValueError("Credentials and URL fragments are not allowed in targets")
+    if parsed.username or parsed.password or parsed.fragment or parsed.query:
+        raise ValueError("Credentials, queries and URL fragments are not allowed in baseline targets")
     try:
         port = parsed.port
     except ValueError as exc:
