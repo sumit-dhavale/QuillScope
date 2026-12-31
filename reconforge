@@ -8,6 +8,8 @@ from pathlib import Path
 import re
 import rf_inventory
 import rf_review
+import rf_tools
+import rf_recon
 
 
 def report(folder):
@@ -33,22 +35,48 @@ def main():
     parser.add_argument('action', nargs='?', choices=["inventory", "review"])
     parser.add_argument('--report', metavar='ID', help='Rebuild a local inventory report')
     parser.add_argument('--list-modules', action='store_true')
+    parser.add_argument('--check-tools', action='store_true')
+    parser.add_argument('-t', '--target', help='Domain to assess (passive mode only)')
+    parser.add_argument('--passive', action='store_true', help='Run passive reconnaissance')
+    parser.add_argument('--web', action='store_true', help='Reserved; active web module unavailable')
+    parser.add_argument('--network', action='store_true', help='Reserved; active network module unavailable')
+    parser.add_argument('--full', action='store_true', help='Reserved; full scope-gated workflow unavailable')
     parser.add_argument('--output', type=Path, default=Path.home()/'.local/share/reconforge')
     parser.add_argument("--input", type=Path, help="Redacted review JSONL file")
     args = parser.parse_args()
+    if args.check_tools and (args.action or args.report or args.list_modules or args.target):
+        parser.error('--check-tools cannot be combined with another command')
+    if args.target and args.action:
+        parser.error('Target mode cannot be combined with inventory/review')
+    if args.target and (args.web or args.network or args.full):
+        parser.error('Active web/network/full modes are not available yet; use passive mode')
+    if args.passive and not args.target:
+        parser.error('--passive requires -t/--target')
     if (args.action == "review") != (args.input is not None):
         parser.error("Use review with --input FILE")
-    if sum([bool(args.action), args.report is not None, args.list_modules]) != 1:
-        parser.error('Choose review, inventory, --report ID or --list-modules')
+    if sum([bool(args.action), args.report is not None, args.list_modules, args.check_tools, bool(args.target)]) != 1:
+        parser.error('Choose inventory, review, -t TARGET, --check-tools, --report ID or --list-modules')
     if args.list_modules:
-        print("review      Summarize analyst evidence")
         print('inventory   Local dpkg packages')
+        print('review      Summarize analyst evidence')
+        print('passive     Passive subdomain and DNS reconnaissance')
+        return
+    if args.check_tools:
+        print('Tool               Available  Version / status')
+        for tool in rf_tools.inventory():
+            print(f"{tool['name']:18} {str(tool['available']):9} {tool['version'] or tool['error']}")
         return
     os.umask(0o077)
     print('ReconForge  |  Offline  |  Prepared by Sam')
     try:
         if args.action == "review":
             return rf_review.review(args.input, args.output)
+        if args.target:
+            folder = args.output / ('recon-' + args.target.lower().rstrip('.').replace('.', '_'))
+            result = rf_recon.run_passive(args.target, folder)
+            print(f"Passive reconnaissance complete: {len(result['subdomains'])} hostnames")
+            print(folder)
+            return
         if args.report is not None:
             if not re.fullmatch(r'inventory-[a-zA-Z0-9_-]+', args.report):
                 parser.error('Expected an inventory directory name')
