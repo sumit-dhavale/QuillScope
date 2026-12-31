@@ -7,10 +7,6 @@ import shutil
 import subprocess
 import urllib.parse
 import urllib.request
-DOMAIN_RE = re.compile(r"^[a-zA-Z0-9.-]+$")
-
-DOMAIN_RE = re.compile(r"^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}\\.?$")
-
 def normalize_domain(value: str) -> str:
     value = value.strip().lower().rstrip(".")
     labels = value.split(".")
