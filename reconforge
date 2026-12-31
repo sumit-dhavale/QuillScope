@@ -12,6 +12,8 @@ import rf_tools
 import rf_recon
 import rf_web
 import rf_crawl
+import rf_tls
+import rf_network
 import rf_report
 
 def report(folder):
@@ -42,27 +44,29 @@ def main():
     parser.add_argument('--passive', action='store_true', help='Run passive reconnaissance')
     parser.add_argument('--web', action='store_true', help='Run scope-gated HTTP baseline checks')
     parser.add_argument('--crawl', action='store_true', help='Crawl same-origin pages and inventory JS/API endpoints')
-    parser.add_argument('--scope', type=Path, help='JSON scope manifest required for --web or --crawl')
-    parser.add_argument('--network', action='store_true', help='Reserved; active network module unavailable')
+    parser.add_argument('--tls', action='store_true', help='Inspect verified TLS certificate and negotiated session')
+    parser.add_argument('--network', action='store_true', help='Check explicitly scoped IP/port TCP reachability')
+    parser.add_argument('--scope', type=Path, help='JSON scope manifest required for active web/TLS/network modes')
     parser.add_argument('--full', action='store_true', help='Reserved; full workflow unavailable')
     parser.add_argument('--output', type=Path, default=Path.home()/'.local/share/reconforge')
     parser.add_argument("--input", type=Path, help="Redacted review JSONL file")
     args = parser.parse_args()
-    if args.check_tools and (args.action or args.report or args.assessment_report or args.list_modules or args.target or args.web or args.crawl or args.scope):
+    if args.check_tools and (args.action or args.report or args.assessment_report or args.list_modules or args.target or args.web or args.crawl or args.tls or args.network or args.scope):
         parser.error('--check-tools cannot be combined with another command')
     if args.target and args.action:
         parser.error('Target mode cannot be combined with inventory/review')
-    if args.web and args.crawl:
-        parser.error('Choose either --web or --crawl')
-    active = args.web or args.crawl
+    modes = [args.web, args.crawl, args.tls, args.network]
+    if sum(modes) > 1:
+        parser.error('Choose only one active mode: --web, --crawl, --tls or --network')
+    active = any(modes)
     if active and (not args.target or not args.scope):
-        parser.error('--web/--crawl requires -t/--target URL and --scope FILE')
+        parser.error('Active modes require -t/--target URL and --scope FILE')
     if args.scope and not active:
-        parser.error('--scope can only be used with --web or --crawl')
+        parser.error('--scope can only be used with an active mode')
     if active and args.passive:
-        parser.error('--web/--crawl and --passive are separate modes')
-    if args.target and (args.network or args.full):
-        parser.error('Network/full modes are not available yet')
+        parser.error('Active and passive modes are separate')
+    if args.target and args.full:
+        parser.error('The full workflow is not available yet')
     if args.passive and not args.target:
         parser.error('--passive requires -t/--target')
     if (args.action == "review") != (args.input is not None):
@@ -75,7 +79,9 @@ def main():
         print('passive     Passive subdomain and DNS reconnaissance')
         print('web         Scope-gated HTTP baseline and config observations')
         print('crawl       Bounded same-origin crawling and JS/API endpoint inventory')
-        print('assessment  Combine recon, web and crawl evidence into reports')
+        print('tls         Verified TLS certificate and session inspection')
+        print('network     Explicit-IP/port TCP reachability checks')
+        print('assessment  Combine recon, web, crawl, TLS and network evidence')
         return
     if args.check_tools:
         print('Tool               Available  Version / status')
@@ -92,23 +98,31 @@ def main():
             print(f"Assessment report generated for {result['target']}")
             print(args.assessment_report)
             return
+        safe_target = re.sub(r'[^a-zA-Z0-9_-]', '_', args.target)[:100] if args.target else None
+        folder = args.output / ('assessment-' + safe_target) if safe_target else None
         if args.web:
-            safe_target = re.sub(r'[^a-zA-Z0-9_-]', '_', args.target)[:100]
-            folder = args.output / ('assessment-' + safe_target)
             result = rf_web.run_web(args.target, args.scope, folder)
             print(f"Scoped web baseline complete: {result['requests_sent']} GET requests")
             print(folder)
             return
         if args.crawl:
-            safe_target = re.sub(r'[^a-zA-Z0-9_-]', '_', args.target)[:100]
-            folder = args.output / ('assessment-' + safe_target)
             result = rf_crawl.run_crawl(args.target, args.scope, folder)
             print(f"Crawl complete: {len(result['pages'])} pages, {len(result['javascript_files'])} JavaScript files, {len(result['endpoints'])} endpoints")
             print(folder)
             return
+        if args.tls:
+            result = rf_tls.run_tls(args.target, args.scope, folder)
+            print(f"TLS inspection: {result['verification']}")
+            print(folder)
+            return
+        if args.network:
+            result = rf_network.run_network(args.target, args.scope, folder)
+            print(f"TCP checks complete: {result['attempts']} address/port pairs")
+            print(folder)
+            return
         if args.target:
-            safe_target = rf_recon.normalize_domain(args.target)
-            folder = args.output / ('recon-' + safe_target.replace('.', '_'))
+            safe_domain = rf_recon.normalize_domain(args.target)
+            folder = args.output / ('recon-' + safe_domain.replace('.', '_'))
             result = rf_recon.run_passive(args.target, folder)
             print(f"Passive reconnaissance complete: {len(result['subdomains'])} hostnames")
             print(folder)
