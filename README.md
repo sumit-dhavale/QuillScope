@@ -1,8 +1,8 @@
 # ReconForge
 
-**Prepared by Sam** · Modular reconnaissance and evidence management for Parrot OS, Kali Linux and Debian.
+**Prepared by Sam** · Modular reconnaissance, web assessment and evidence management for Parrot OS, Kali Linux and Debian.
 
-ReconForge currently provides local package inventory, offline analyst-evidence review, local security-tool discovery, and a passive domain-intelligence workflow. It is designed for explicitly authorised security work. Active probing is not enabled in this milestone.
+ReconForge combines local package inventory, analyst-evidence review, security-tool discovery, passive domain intelligence and an initial scope-gated web assessment engine. It is designed for explicitly authorised security work.
 
 ## Install
 
@@ -12,7 +12,7 @@ cd "$HOME/ReconForge"
 sh install.sh
 ```
 
-The installer builds a self-contained Python zip application at `~/.local/bin/reconforge`. Python 3.9+ and `dpkg-query` are required for the retained inventory command. Reconnaissance adapters use optional external tools when installed.
+The installer builds a self-contained Python zip application at `~/.local/bin/reconforge`. Python 3.9+ and `dpkg-query` are required for the retained inventory command.
 
 ## Commands
 
@@ -31,7 +31,7 @@ reconforge --check-tools
 reconforge --list-modules
 ```
 
-The registry checks whether supported binaries are on PATH and records the first version/help output line. A detected binary is not proof that every feature or invocation is compatible.
+The registry checks whether supported binaries are on PATH and records the first version/help output line.
 
 ### Passive reconnaissance
 
@@ -41,9 +41,32 @@ reconforge -t example.com
 reconforge -t example.com --passive
 ```
 
-The current passive workflow runs available Subfinder, Assetfinder and Amass passive enumeration adapters plus a certificate-transparency query to crt.sh. It deduplicates names, restricts accepted results to the requested DNS suffix, resolves discovered names, and saves raw source output and structured JSON/Markdown under a target-specific directory. External-tool execution uses fixed argument arrays (not a shell) and a per-tool timeout. Missing tools and command failures are recorded without aborting the other passive sources.
+Uses available Subfinder, Assetfinder and Amass passive enumeration adapters plus crt.sh, then deduplicates hostnames, filters results to the requested DNS suffix, resolves names and saves raw source output with JSON/Markdown reports. This mode does not probe HTTP services or ports.
 
-No ports, HTTP endpoints, directories, credentials or application functions are tested by this command. DNS resolution sends ordinary DNS queries and the crt.sh adapter makes a public HTTPS request. Missing tools and source failures are retained in the report.
+### Scoped web baseline
+
+Create a scope manifest from the example and replace the sample origin with the exact origin you are authorised to test:
+
+```sh
+cp examples/scope.example.json scope.json
+# edit scope.json and set your authorised origin
+reconforge --web -t https://staging.example.com --scope scope.json
+```
+
+The initial web engine makes a bounded number of GET requests to the target path, `robots.txt`, `sitemap.xml` and `.well-known/security.txt`. It records status codes, page title, content type, selected response headers and redirect locations in JSON/Markdown. It does not follow redirects, submit forms, authenticate, fuzz parameters or send exploit payloads. The scope file uses exact origins; subdomains and alternate ports are not implicitly authorised.
+
+Scope schema:
+
+```json
+{
+  "schema_version": 1,
+  "origins": ["https://staging.example.com"],
+  "max_requests": 4,
+  "timeout_seconds": 8
+}
+```
+
+`max_requests` is limited to 1–20 and `timeout_seconds` to 1–30. This is a deliberately conservative first active-web milestone, not a vulnerability scanner or proof of exploitability.
 
 ### Analyst evidence review
 
@@ -51,7 +74,7 @@ No ports, HTTP endpoints, directories, credentials or application functions are 
 reconforge review --input examples/review.jsonl
 ```
 
-This offline feature summarizes redacted analyst records in HTML, Markdown and JSON. Classifications are supplied by the reviewer; the program does not independently validate findings.
+This offline feature summarizes redacted analyst records. Classifications are supplied by the reviewer; the program does not independently validate findings.
 
 ### Report regeneration
 
@@ -59,7 +82,7 @@ This offline feature summarizes redacted analyst records in HTML, Markdown and J
 reconforge --report inventory-ID
 ```
 
-Use the inventory directory name printed by the inventory command. The `--output` parent must match the original inventory location.
+Use the inventory directory name printed by the inventory command.
 
 ## Current implementation status
 
@@ -67,16 +90,15 @@ Use the inventory directory name printed by the inventory command. The `--output
 |---|---|
 | Package inventory and offline review | Implemented |
 | Tool presence/version inventory | Implemented |
-| Passive subdomain collection | Implemented for Subfinder, Assetfinder, Amass and crt.sh |
-| DNS resolution and raw evidence storage | Implemented |
-| Live HTTP/technology detection | Not implemented |
+| Passive subdomain collection and DNS resolution | Implemented |
+| Scope manifest and exact-origin enforcement | Implemented |
+| Bounded HTTP baseline and response evidence | Implemented (GET only) |
+| HTTP crawling and JavaScript/API endpoint discovery | Planned |
+| Parameter discovery and controlled input testing | Planned |
+| Vulnerability validation modules (IDOR, XSS, SQLi, SSRF, etc.) | Planned |
 | TLS/service and network enumeration | Not implemented |
-| Web crawling, JavaScript and API discovery | Not implemented |
-| Nuclei vulnerability checks | Not implemented |
-| Scope import/enforcement and resumable orchestration | Not implemented |
+| Nuclei integration and resumable orchestration | Not implemented |
 | HexStrike MCP and YesWeHack | Not integrated |
-
-The `--web`, `--network` and `--full` flags are reserved and deliberately rejected. Do not treat a discovered hostname as authorised scope. Active modules will require an explicit scope record, exclusions and a verified authorisation gate before they are implemented.
 
 ## Testing
 
@@ -85,9 +107,7 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 sh tests/check.sh
 ```
 
-GitHub Actions runs Python compilation, the new unit tests and the existing regression suite on pushes and pull requests.
-
-Tests use mocked tool outputs and local fixtures. They do not run reconnaissance against public targets.
+Tests use mocked tool outputs and local fixtures; they do not run reconnaissance against public targets.
 
 ## Data handling
 
