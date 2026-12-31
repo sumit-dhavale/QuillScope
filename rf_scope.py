@@ -4,7 +4,12 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
+def _host_text(host: str) -> str:
+    return f"[{host}]" if ":" in host else host
+
 def origin(value: str) -> str:
+    if not isinstance(value, str):
+        raise ValueError("Scope origins must be strings")
     parsed = urlsplit(value)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError("Scope entries must be complete http:// or https:// origins")
@@ -18,7 +23,7 @@ def origin(value: str) -> str:
     if not host or any(ch.isspace() for ch in host):
         raise ValueError("Invalid hostname in scope origin")
     default = 443 if parsed.scheme == "https" else 80
-    return f"{parsed.scheme}://{host}" + (f":{port}" if port and port != default else "")
+    return f"{parsed.scheme}://{_host_text(host)}" + (f":{port}" if port and port != default else "")
 
 def load_scope(path: str | Path) -> dict:
     try:
@@ -30,30 +35,36 @@ def load_scope(path: str | Path) -> dict:
     entries = data.get("origins")
     if not isinstance(entries, list) or not entries:
         raise ValueError("Scope must contain a non-empty origins list")
-    allowed = sorted({origin(item) for item in entries if isinstance(item, str)})
+    allowed = sorted({origin(item) for item in entries})
     if len(allowed) != len(entries):
-        raise ValueError("Scope origins must be unique strings")
-    max_requests = data.get("max_requests", 4)
-    timeout = data.get("timeout_seconds", 8)
-    if not isinstance(max_requests, int) or isinstance(max_requests, bool) or not 1 <= max_requests <= 20:
-        raise ValueError("max_requests must be an integer between 1 and 20")
-    if not isinstance(timeout, int) or isinstance(timeout, bool) or not 1 <= timeout <= 30:
-        raise ValueError("timeout_seconds must be an integer between 1 and 30")
-    return {"schema_version": 1, "origins": allowed, "max_requests": max_requests, "timeout_seconds": timeout}
+        raise ValueError("Scope origins must be unique")
+    limits = {
+        "max_requests": (data.get("max_requests", 4), 1, 20),
+        "timeout_seconds": (data.get("timeout_seconds", 8), 1, 30),
+        "max_pages": (data.get("max_pages", 10), 1, 30),
+        "max_js_files": (data.get("max_js_files", 10), 0, 30),
+        "max_depth": (data.get("max_depth", 2), 0, 5),
+    }
+    result = {"schema_version": 1, "origins": allowed}
+    for key, (value, low, high) in limits.items():
+        if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
+            raise ValueError(f"{key} must be an integer between {low} and {high}")
+        result[key] = value
+    return result
 
-def authorize_url(url: str, scope: dict) -> str:
+def authorize_url(url: str, scope: dict, allow_query: bool = False) -> str:
     parsed = urlsplit(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError("Target must be an absolute http:// or https:// URL")
-    if parsed.username or parsed.password or parsed.fragment or parsed.query:
-        raise ValueError("Credentials, queries and URL fragments are not allowed in baseline targets")
+    if parsed.username or parsed.password or parsed.fragment or (parsed.query and not allow_query):
+        raise ValueError("Credentials, queries or URL fragments are not allowed in this request")
     try:
         port = parsed.port
     except ValueError as exc:
         raise ValueError("Invalid target port") from exc
     host = parsed.hostname.lower().rstrip(".")
     default = 443 if parsed.scheme == "https" else 80
-    key = f"{parsed.scheme}://{host}" + (f":{port}" if port and port != default else "")
+    key = f"{parsed.scheme}://{_host_text(host)}" + (f":{port}" if port and port != default else "")
     if key not in scope["origins"]:
         raise ValueError(f"Out of scope: origin {key} is not listed in the scope file")
     return url
