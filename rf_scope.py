@@ -4,13 +4,19 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
+def _split(value: str):
+    try:
+        return urlsplit(value)
+    except ValueError as exc:
+        raise ValueError(f"Malformed URL: {exc}") from exc
+
 def _host_text(host: str) -> str:
     return f"[{host}]" if ":" in host else host
 
 def origin(value: str) -> str:
     if not isinstance(value, str):
         raise ValueError("Scope origins must be strings")
-    parsed = urlsplit(value)
+    parsed = _split(value)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError("Scope entries must be complete http:// or https:// origins")
     if parsed.username or parsed.password or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
@@ -53,7 +59,9 @@ def load_scope(path: str | Path) -> dict:
     return result
 
 def authorize_url(url: str, scope: dict, allow_query: bool = False) -> str:
-    parsed = urlsplit(url)
+    if not isinstance(url, str):
+        raise ValueError("Target URL must be a string")
+    parsed = _split(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError("Target must be an absolute http:// or https:// URL")
     if parsed.username or parsed.password or parsed.fragment or (parsed.query and not allow_query):
