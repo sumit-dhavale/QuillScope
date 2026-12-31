@@ -47,3 +47,22 @@ for error in [subprocess.TimeoutExpired('dpkg-query',60), subprocess.CalledProce
             raise AssertionError()
 print('Inventory failure and parsing checks passed')
 PY
+"$cli" review --input examples/review.jsonl --output "$dir"
+python3 - "$dir" <<'PY'
+import sys, pathlib,json
+from rf_review import parse
+folder=next(pathlib.Path(sys.argv[1]).glob('review-*'))
+report=json.loads((folder/'report.json').read_text())
+assert report['counts']==dict(observation=1,potential=1,validated=1)
+for ext in ('md','html'):
+    assert 'Demo retention' in (folder/('report.'+ext)).read_text()
+row=report['records'][0]
+assert len(parse((json.dumps(row)+'\n'+json.dumps(row)).encode()))==1
+for records in ([],[dict(row,status='validated')],[row,dict(row,title='conflict')]):
+    try:
+        parse('\n'.join(map(json.dumps,records)).encode())
+    except ValueError:
+        continue
+    raise AssertionError()
+print('Review checks passed')
+PY

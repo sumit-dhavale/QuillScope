@@ -7,7 +7,7 @@ build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
 mkdir "$build/src"
 cp reconforge "$build/src/__main__.py"
-cp rf_inventory.py "$build/src/"
+cp rf_inventory.py rf_review.py "$build/src/"
 python3 -m zipapp "$build/src" -p "/usr/bin/env python3" -o "$build/app.pyz"
 install -Dm755 "$build/app.pyz" "$HOME/.local/bin/reconforge"
-echo 'Run ~/.local/bin/reconforge inventory'
+echo 'Run ~/.local/bin/reconforge --help'

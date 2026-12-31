@@ -3,3 +3,4 @@ __pycache__/
 inventory-*/
 packages.csv
 inventory.json
+review-*/

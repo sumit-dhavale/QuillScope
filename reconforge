@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline package inventory and reports."""
+"""Offline evidence review and package inventory."""
 import argparse
 import html
 import json
@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import rf_inventory
+import rf_review
 
 
 def report(folder):
@@ -29,19 +30,25 @@ def report(folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', nargs='?', choices=['inventory'])
+    parser.add_argument('action', nargs='?', choices=["inventory", "review"])
     parser.add_argument('--report', metavar='ID', help='Rebuild a local inventory report')
     parser.add_argument('--list-modules', action='store_true')
     parser.add_argument('--output', type=Path, default=Path.home()/'.local/share/reconforge')
+    parser.add_argument("--input", type=Path, help="Redacted review JSONL file")
     args = parser.parse_args()
+    if (args.action == "review") != (args.input is not None):
+        parser.error("Use review with --input FILE")
     if sum([bool(args.action), args.report is not None, args.list_modules]) != 1:
-        parser.error('Choose inventory, --report ID or --list-modules')
+        parser.error('Choose review, inventory, --report ID or --list-modules')
     if args.list_modules:
+        print("review      Summarize analyst evidence")
         print('inventory   Local dpkg packages')
         return
     os.umask(0o077)
-    print('ReconForge  |  Local inventory  |  Prepared by Sam')
+    print('ReconForge  |  Offline  |  Prepared by Sam')
     try:
+        if args.action == "review":
+            return rf_review.review(args.input, args.output)
         if args.report is not None:
             if not re.fullmatch(r'inventory-[a-zA-Z0-9_-]+', args.report):
                 parser.error('Expected an inventory directory name')

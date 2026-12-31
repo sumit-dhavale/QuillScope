@@ -1,6 +1,6 @@
 # ReconForge
 
-**Prepared by Sam** · Offline package inventory for Parrot OS, Kali Linux and Debian.
+**Prepared by Sam** · Offline evidence review and package inventory for Parrot OS, Kali Linux and Debian.
 
 Export installed package versions, kernel release and Python version. Runs locally with Python 3.9+ and dpkg-query. No network scans or pip dependencies.
 
@@ -9,15 +9,27 @@ Export installed package versions, kernel release and Python version. Runs local
 If needed, install dependencies with `sudo apt update && sudo apt install -y git python3 dpkg`. For private access, authenticate with GitHub CLI using `gh auth login` and `gh auth setup-git`.
 
 ~~~sh
-git clone https://github.com/sumit-dhavale/QuillScope.git "$HOME/ReconForge" &&
+git clone --branch inventory-reports https://github.com/sumit-dhavale/QuillScope.git "$HOME/ReconForge" &&
 cd "$HOME/ReconForge" &&
 sh install.sh &&
 "$HOME/.local/bin/reconforge" inventory
 ~~~
 
-Already cloned? From the existing checkout run `git pull --ff-only && sh install.sh`. The installer leaves existing reports and previous executables untouched. For a ZIP download, enter the extracted directory and run `sh install.sh`.
+Already cloned? From the existing checkout run `git fetch origin && git switch inventory-reports && git pull --ff-only && sh install.sh`. The installer leaves existing reports and previous executables untouched. For a ZIP download, enter the extracted directory and run `sh install.sh`.
 
-## Reports
+## Review analyst records
+
+From the checkout, try the synthetic example.
+
+~~~sh
+~/.local/bin/reconforge review --input examples/review.jsonl
+~~~
+
+Use one redacted JSON object per line per engagement. Supply printable strings for id, title, evidence (an opaque reference) and status (observation, potential or validated). Validated records require reviewer, impact and verification. These are human judgments. The CLI checks completeness only. Identical normalized records collapse by ID. Conflicting IDs stop the import. Extra fields are ignored.
+
+Each review writes private HTML, Markdown and JSON reports with an input SHA-256 digest under the printed directory. Use --output to select a parent folder. Keep original evidence secure outside Git. To refresh a review, rerun with a corrected file.
+
+## Inventory reports
 
 Each run creates a private directory under `~/.local/share/reconforge`. Choose a different parent folder with `~/.local/bin/reconforge inventory --output "$HOME/reports"`.
 
@@ -38,4 +50,4 @@ Each inventory also produces report.html and report.md. Use the printed director
 
 The original six files at fe9f4c3 provided a single dpkg command, installer, smoke test, README, license and ignore rules. The installer now bundles the independent rf_inventory module with the CLI. Tests cover package filtering, missing dependencies, timeouts, failed commands, report regeneration and invalid IDs.
 
-Target modes, scanner adapters, discovery, orchestration, recovery, scope enforcement, HexStrike and YesWeHack are absent. Reports describe local packages only. No active assessment or finding validation occurs.
+Target modes, scanner adapters, discovery, orchestration, recovery, scope enforcement, HexStrike and YesWeHack are absent. Review reports summarize supplied records. No active assessment or finding validation occurs.
