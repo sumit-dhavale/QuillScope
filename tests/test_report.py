@@ -8,6 +8,7 @@ class AssessmentReportTests(unittest.TestCase):
     def test_combines_matching_evidence(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
+            (root / "recon.json").write_text(json.dumps({"target": "staging.example.com", "subdomains": ["staging.example.com", "api.staging.example.com"], "errors": {}}))
             (root / "web.json").write_text(json.dumps({
                 "target": "https://staging.example.com/",
                 "checks": [{"url": "https://staging.example.com/", "status": 200}],
@@ -23,6 +24,7 @@ class AssessmentReportTests(unittest.TestCase):
             result = rf_report.build_assessment(root)
             self.assertEqual(result["summary"]["endpoints"], 1)
             self.assertEqual(result["summary"]["automated_observations"], 1)
+            self.assertEqual(result["summary"]["discovered_hostnames"], 2)
             self.assertTrue((root / "assessment.json").exists())
             self.assertTrue((root / "assessment.md").exists())
             self.assertTrue((root / "assessment.html").exists())
