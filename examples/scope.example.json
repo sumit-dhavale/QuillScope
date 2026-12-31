@@ -2,5 +2,8 @@
   "schema_version": 1,
   "origins": ["https://staging.example.com"],
   "max_requests": 4,
-  "timeout_seconds": 8
+  "timeout_seconds": 8,
+  "max_pages": 10,
+  "max_js_files": 10,
+  "max_depth": 2
 }
