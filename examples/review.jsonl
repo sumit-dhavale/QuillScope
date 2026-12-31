@@ -1,0 +1,3 @@
+{"id":"S1","status":"observation","title":"Synthetic policy baseline","evidence":"E1"}
+{"id":"S2","status":"potential","title":"Synthetic alert pending review","evidence":"E2"}
+{"id":"S3","status":"validated","title":"Demo retention rule mismatch","evidence":"E3","reviewer":"Demo reviewer","impact":"Synthetic record retained past expiry","verification":"Repeated local fake-clock test twice"}

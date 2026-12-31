@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "origins": ["https://staging.example.com"],
+  "max_requests": 4,
+  "timeout_seconds": 8,
+  "max_pages": 10,
+  "max_js_files": 10,
+  "max_depth": 2,
+  "network_addresses": ["203.0.113.10"],
+  "network_ports": [80, 443, 8080],
+  "network_timeout_seconds": 2
+}

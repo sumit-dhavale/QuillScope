@@ -1,49 +1,156 @@
 #!/usr/bin/env python3
-"""Local package inventory only."""
+"""Offline evidence review, inventory and scope-gated web assessment."""
 import argparse
-import csv
+import html
 import json
 import os
-import platform
-import shutil
-import subprocess
-import tempfile
 from pathlib import Path
+import re
+from urllib.parse import urlsplit
+import rf_inventory
+import rf_review
+import rf_tools
+import rf_recon
+import rf_web
+import rf_crawl
+import rf_tls
+import rf_network
+import rf_nmap
+import rf_report
 
-
-def packages():
-    binary = shutil.which('dpkg-query')
-    if not binary:
-        raise SystemExit('Missing dpkg-query. This inventory requires a Debian-based system.')
-    try:
-        data = subprocess.check_output(
-            [binary, '-W', '-f=${db:Status-Status}\\t${binary:Package}\\t${Version}\\n'],
-            text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError) as error:
-        raise SystemExit(f'Inventory failed: {error}')
-    return sorted([name, version] for status, name, version in
-                  (line.split('\t', 2) for line in data.splitlines()) if status == 'installed')
-
+def report(folder):
+    data = json.loads((folder/'inventory.json').read_text())
+    packages = data['packages']
+    if not isinstance(packages, dict) or len(packages) != data['installed_count']:
+        raise ValueError('Invalid package inventory')
+    lines = [f"Kernel {data['kernel']} | Python {data['python']} | {len(packages)} installed packages",
+             '', 'Package                                  Version']
+    lines.extend(f'{name:40} {version}' for name, version in sorted(packages.items()))
+    body = '\n'.join(lines)
+    page = ('<!doctype html><meta charset="utf-8"><title>ReconForge inventory</title>'
+            '<style>body{margin:4%;color:#14334a}pre{line-height:1.6;overflow:auto}</style>'
+            '<h1>ReconForge · Local inventory</h1><pre>' + html.escape(body) + '</pre>')
+    (folder/'report.html').write_text(page, encoding='utf-8')
+    (folder/'report.md').write_text('# ReconForge local inventory\n\n' +
+                                    ''.join('    '+line+'\n' for line in body.splitlines()))
+    print(lines[0], folder, sep='\n')
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['inventory'])
+    parser.add_argument('action', nargs='?', choices=["inventory", "review"])
+    parser.add_argument('--report', metavar='ID', help='Rebuild a local inventory report')
+    parser.add_argument('--assessment-report', type=Path, metavar='DIR', help='Build a combined report from ReconForge evidence in DIR')
+    parser.add_argument('--list-modules', action='store_true')
+    parser.add_argument('--check-tools', action='store_true')
+    parser.add_argument('-t', '--target', help='Domain for passive mode or absolute URL for web modes')
+    parser.add_argument('--passive', action='store_true', help='Run passive reconnaissance')
+    parser.add_argument('--web', action='store_true', help='Run scope-gated HTTP baseline checks')
+    parser.add_argument('--crawl', action='store_true', help='Crawl same-origin pages and inventory JS/API endpoints')
+    parser.add_argument('--tls', action='store_true', help='Inspect verified TLS certificate and negotiated session')
+    parser.add_argument('--network', action='store_true', help='Check explicitly scoped IP/port TCP reachability')
+    parser.add_argument('--nmap', action='store_true', help='Run low-rate Nmap service discovery on explicit IP/port scope')
+    parser.add_argument('--scope', type=Path, help='JSON scope manifest required for active web/TLS/network modes')
+    parser.add_argument('--full', action='store_true', help='Reserved; full workflow unavailable')
     parser.add_argument('--output', type=Path, default=Path.home()/'.local/share/reconforge')
+    parser.add_argument("--input", type=Path, help="Redacted review JSONL file")
     args = parser.parse_args()
+    if args.check_tools and (args.action or args.report or args.assessment_report or args.list_modules or args.target or args.web or args.crawl or args.tls or args.network or args.nmap or args.scope):
+        parser.error('--check-tools cannot be combined with another command')
+    if args.target and args.action:
+        parser.error('Target mode cannot be combined with inventory/review')
+    modes = [args.web, args.crawl, args.tls, args.network, args.nmap]
+    if sum(modes) > 1:
+        parser.error('Choose only one active mode: --web, --crawl, --tls, --network or --nmap')
+    active = any(modes)
+    if active and (not args.target or not args.scope):
+        parser.error('Active modes require -t/--target URL and --scope FILE')
+    if args.scope and not active:
+        parser.error('--scope can only be used with an active mode')
+    if active and args.passive:
+        parser.error('Active and passive modes are separate')
+    if args.target and args.full:
+        parser.error('The full workflow is not available yet')
+    if args.passive and not args.target:
+        parser.error('--passive requires -t/--target')
+    if (args.action == "review") != (args.input is not None):
+        parser.error("Use review with --input FILE")
+    if sum([bool(args.action), args.report is not None, args.assessment_report is not None, args.list_modules, args.check_tools, bool(args.target)]) != 1:
+        parser.error('Choose inventory, review, -t TARGET, --check-tools, --report ID, --assessment-report DIR or --list-modules')
+    if args.list_modules:
+        print('inventory   Local dpkg packages')
+        print('review      Summarize analyst evidence')
+        print('passive     Passive subdomain and DNS reconnaissance')
+        print('web         Scope-gated HTTP baseline and config observations')
+        print('crawl       Bounded same-origin crawling and JS/API endpoint inventory')
+        print('tls         Verified TLS certificate and session inspection')
+        print('network     Explicit-IP/port TCP reachability checks')
+        print('nmap        Explicit-scope Nmap TCP service discovery')
+        print('assessment  Combine recon, web, crawl, TLS and network evidence')
+        return
+    if args.check_tools:
+        print('Tool               Available  Version / status')
+        for tool in rf_tools.inventory():
+            print(f"{tool['name']:18} {str(tool['available']):9} {tool['version'] or tool['error']}")
+        return
     os.umask(0o077)
-    print('ReconForge  |  Local inventory  |  Prepared by Sam')
-    rows = packages()
-    args.output.mkdir(parents=True, exist_ok=True)
-    folder = Path(tempfile.mkdtemp(dir=args.output, prefix='inventory-'))
-    info = dict(kernel=platform.release(), python=platform.python_version(),
-                installed_count=len(rows), packages=dict(rows))
-    (folder/'inventory.json').write_text(json.dumps(info, indent=2))
-    with (folder/'packages.csv').open('w', newline='') as stream:
-        writer = csv.writer(stream)
-        writer.writerow(['package', 'version'])
-        writer.writerows(rows)
-    print(f'{len(rows)} installed packages | {folder}')
-
+    print('ReconForge  |  Prepared by Sam')
+    try:
+        if args.action == "review":
+            return rf_review.review(args.input, args.output)
+        if args.assessment_report:
+            result = rf_report.build_assessment(args.assessment_report)
+            print(f"Assessment report generated for {result['target']}")
+            print(args.assessment_report)
+            return
+        if args.target:
+            parsed = urlsplit(args.target)
+            target_key = parsed.netloc or args.target
+            safe_target = re.sub(r'[^a-zA-Z0-9_-]', '_', target_key)[:100]
+            folder = args.output / ('assessment-' + safe_target)
+        else:
+            folder = None
+        if args.web:
+            result = rf_web.run_web(args.target, args.scope, folder)
+            print(f"Scoped web baseline complete: {result['requests_sent']} GET requests")
+            print(folder)
+            return
+        if args.crawl:
+            result = rf_crawl.run_crawl(args.target, args.scope, folder)
+            print(f"Crawl complete: {len(result['pages'])} pages, {len(result['javascript_files'])} JavaScript files, {len(result['endpoints'])} endpoints")
+            print(folder)
+            return
+        if args.tls:
+            result = rf_tls.run_tls(args.target, args.scope, folder)
+            print(f"TLS inspection: {result['verification']}")
+            print(folder)
+            return
+        if args.network:
+            result = rf_network.run_network(args.target, args.scope, folder)
+            print(f"TCP checks complete: {result['attempts']} address/port pairs")
+            print(folder)
+            return
+        if args.nmap:
+            result = rf_nmap.run_nmap(args.target, args.scope, folder)
+            print(f"Nmap service discovery: {result['status']}")
+            print(folder)
+            return
+        if args.target:
+            result = rf_recon.run_passive(args.target, folder)
+            print(f"Passive reconnaissance complete: {len(result['subdomains'])} hostnames")
+            print(folder)
+            return
+        if args.report is not None:
+            if not re.fullmatch(r'inventory-[a-zA-Z0-9_-]+', args.report):
+                parser.error('Expected an inventory directory name')
+            folder = args.output / args.report
+            if folder.is_symlink() or any((folder/path).is_symlink() for path in
+                                          ('inventory.json', 'report.html', 'report.md')):
+                parser.error('Symlinks are unsupported')
+        else:
+            folder = rf_inventory.collect(args.output)
+        report(folder)
+    except (ValueError, KeyError, TypeError, OSError) as exc:
+        parser.error(str(exc))
 
 if __name__ == '__main__':
     main()
