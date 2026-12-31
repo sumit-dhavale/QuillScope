@@ -15,20 +15,31 @@ class _PageParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.links = []
         self.scripts = []
+        self.inline_scripts = []
         self.forms = []
         self._form = None
+        self._in_inline_script = False
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
         if tag in ("a", "area") and values.get("href"):
             self.links.append(values["href"])
-        if tag == "script" and values.get("src"):
-            self.scripts.append(values["src"])
+        if tag == "script":
+            if values.get("src"):
+                self.scripts.append(values["src"])
+            else:
+                self._in_inline_script = True
+                self.inline_scripts.append([])
         if tag == "form":
             self._form = {"action": values.get("action", ""), "method": values.get("method", "get").upper(), "fields": []}
             self.forms.append(self._form)
         if tag in ("input", "textarea", "select") and self._form is not None and values.get("name"):
             self._form["fields"].append(values["name"])
+    def handle_data(self, data):
+        if self._in_inline_script and self.inline_scripts:
+            self.inline_scripts[-1].append(data)
     def handle_endtag(self, tag):
+        if tag == "script":
+            self._in_inline_script = False
         if tag == "form":
             self._form = None
 
@@ -46,6 +57,13 @@ def _safe_endpoint(url: str, scope: dict) -> tuple[str | None, list[str]]:
 
 def _markdown(value: object) -> str:
     return str(value).replace("\\", "\\\\").replace("`", "\\`").replace("|", "\\|").replace("\n", " ").replace("\r", " ")
+
+def _record_js(source: str, base: str, scope: dict, endpoints: dict):
+    for match in _JS_PATH.findall(source):
+        absolute = urljoin(base, match.replace("\\/", "/"))
+        clean, params = _safe_endpoint(absolute, scope)
+        if clean:
+            endpoints.setdefault(clean, set()).update(params)
 
 def run_crawl(target: str, scope_file: str | Path, output: str | Path) -> dict:
     scope = rf_scope.load_scope(scope_file)
@@ -96,13 +114,16 @@ def run_crawl(target: str, scope_file: str | Path, output: str | Path) -> dict:
         for raw in parser.scripts:
             absolute = urljoin(url, raw)
             clean, _ = _safe_endpoint(absolute, scope)
-            if clean and clean.lower().split("?", 1)[0].endswith(".js") and clean not in js_seen and len(js_queue) < scope["max_js_files"]:
+            if clean and clean.lower().endswith(".js") and clean not in js_seen and len(js_queue) < scope["max_js_files"]:
                 js_seen.add(clean)
                 js_queue.append(clean)
+        for inline in parser.inline_scripts:
+            _record_js("".join(inline), url, scope, endpoints)
         for form in parser.forms:
             action = urljoin(url, form["action"] or url)
-            clean, _ = _safe_endpoint(action, scope)
+            clean, params = _safe_endpoint(action, scope)
             if clean:
+                endpoints.setdefault(clean, set()).update(params)
                 forms.append({"page": url, "action": clean, "method": form["method"], "fields": sorted(set(form["fields"]))})
     js_files = []
     while js_queue and len(js_files) < scope["max_js_files"]:
@@ -113,13 +134,8 @@ def run_crawl(target: str, scope_file: str | Path, output: str | Path) -> dict:
             errors.append({"url": url, "error": f"{type(exc).__name__}: {exc}"})
             continue
         js_files.append({"url": url, "status": response["status"], "bytes_read": response["body_bytes"], "truncated": response["truncated"]})
-        if response["status"] < 200 or response["status"] >= 300:
-            continue
-        for match in _JS_PATH.findall(response["body"]):
-            absolute = urljoin(url, match.replace("\\/", "/"))
-            clean, params = _safe_endpoint(absolute, scope)
-            if clean:
-                endpoints.setdefault(clean, set()).update(params)
+        if 200 <= response["status"] < 300:
+            _record_js(response["body"], url, scope, endpoints)
     result = {
         "schema_version": 1, "target": start, "mode": "same-origin-crawl",
         "limits": {key: scope[key] for key in ("max_pages", "max_js_files", "max_depth", "timeout_seconds")},
