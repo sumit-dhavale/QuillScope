@@ -36,8 +36,7 @@ The registry checks whether supported binaries are on PATH and records the first
 ### Passive reconnaissance
 
 ```sh
-reconforge -t example.com
-reconforge -t example.com --passive
+reconforge -t staging.example.com
 ```
 
 Uses available Subfinder, Assetfinder and Amass passive enumeration adapters plus crt.sh, then deduplicates hostnames, filters results to the requested DNS suffix, resolves names and saves raw source output with JSON/Markdown reports. This mode does not probe HTTP services or ports.
@@ -84,17 +83,17 @@ Then run:
 reconforge --network -t https://staging.example.com/ --scope scope.json
 ```
 
-This performs TCP connect checks only, against the explicit IP/port pairs. It does not perform service fingerprinting or send exploit payloads. The documentation IP above is a placeholder; replace it with an authorised address.
+This performs TCP connect checks only, against explicit IP/port pairs. It does not perform service fingerprinting or send exploit payloads. At most 32 address/port pairs are accepted. The documentation IP above is a placeholder; replace it with an authorised address.
 
 ### Consolidated assessment report
 
-Run the desired modes with the same target and output directory, then generate a combined report:
+All modes write to the same target-specific directory. For example, after running passive recon, web, crawl, TLS and network modes for the same host:
 
 ```sh
-reconforge --assessment-report ~/.local/share/reconforge/assessment-https___staging_example_com_
+reconforge --assessment-report ~/.local/share/reconforge/assessment-staging_example_com
 ```
 
-Creates `assessment.json`, `assessment.md` and `assessment.html`, combining available passive, web, crawl, TLS and network evidence. Evidence from different target hosts is rejected.
+Creates `assessment.json`, `assessment.md` and `assessment.html`, combining available evidence. Evidence from different target hosts is rejected.
 
 ## Scope schema
 
@@ -113,7 +112,7 @@ Creates `assessment.json`, `assessment.md` and `assessment.html`, combining avai
 }
 ```
 
-Allowed limits: `max_requests` 1–20, `timeout_seconds` 1–30, `max_pages` 1–30, `max_js_files` 0–30, `max_depth` 0–5, `network_timeout_seconds` 1–5, at most 16 network IPs and 32 network ports. Exact origins include scheme and optional port; subdomains and alternate ports are not implicitly authorised.
+Allowed limits: `max_requests` 1–20, `timeout_seconds` 1–30, `max_pages` 1–30, `max_js_files` 0–30, `max_depth` 0–5, `network_timeout_seconds` 1–5, at most 16 network IPs and 32 ports, with no more than 32 address/port pairs. Network IPs and ports are optional unless `--network` is used. Exact origins include scheme and optional port; subdomains and alternate ports are not implicitly authorised.
 
 ### Analyst evidence review
 
