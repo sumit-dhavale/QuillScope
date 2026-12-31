@@ -21,10 +21,14 @@ class AssessmentReportTests(unittest.TestCase):
                 "endpoints": [{"url": "https://staging.example.com/api/me", "query_parameter_names": ["id"]}],
                 "forms": [{"action": "https://staging.example.com/login", "method": "POST", "fields": ["user"]}]
             }))
+            (root / "tls.json").write_text(json.dumps({"target": "https://staging.example.com/", "verification": "passed", "session": {"tls_version": "TLSv1.3"}, "certificate": {"not_after": "Jan 1 2030 GMT"}}))
+            (root / "network.json").write_text(json.dumps({"target": "https://staging.example.com/", "attempts": 2, "results": [{"address": "203.0.113.10", "port": 443, "state": "open"}]}))
             result = rf_report.build_assessment(root)
             self.assertEqual(result["summary"]["endpoints"], 1)
             self.assertEqual(result["summary"]["automated_observations"], 1)
             self.assertEqual(result["summary"]["discovered_hostnames"], 2)
+            self.assertEqual(result["summary"]["network_attempts"], 2)
+            self.assertEqual(result["summary"]["tls_inspected"], 1)
             self.assertTrue((root / "assessment.json").exists())
             self.assertTrue((root / "assessment.md").exists())
             self.assertTrue((root / "assessment.html").exists())
