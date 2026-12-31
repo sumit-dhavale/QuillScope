@@ -49,12 +49,15 @@ class ReconTests(unittest.TestCase):
             result = subprocess.run([str(cli), "--list-modules"], text=True, capture_output=True, check=True)
             self.assertIn("passive", result.stdout)
             self.assertIn("web", result.stdout)
+            self.assertIn("crawl", result.stdout)
             result = subprocess.run([str(cli), "--check-tools"], text=True, capture_output=True, check=True)
             self.assertIn("subfinder", result.stdout)
             invalid = subprocess.run([str(cli), "-t", "https://example.com"], text=True, capture_output=True)
             self.assertNotEqual(invalid.returncode, 0)
             missing_scope = subprocess.run([str(cli), "--web", "-t", "https://example.com"], text=True, capture_output=True)
             self.assertNotEqual(missing_scope.returncode, 0)
+            missing_crawl_scope = subprocess.run([str(cli), "--crawl", "-t", "https://example.com"], text=True, capture_output=True)
+            self.assertNotEqual(missing_crawl_scope.returncode, 0)
 
 if __name__ == "__main__":
     unittest.main()
