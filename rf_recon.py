@@ -81,7 +81,7 @@ def run_passive(target: str, output: Path, timeout: int = 120) -> dict:
                 errors[name] = error
             for line in lines:
                 candidate = line.strip().lower().lstrip("*.").rstrip(".")
-                if (candidate == domain or candidate.endswith("." + domain)) and DOMAIN_RE.fullmatch(candidate):
+                if (candidate == domain or candidate.endswith("." + domain)):
                     assets.add(candidate)
     for name, lines in raw.items():
         (raw_dir / f"{name}.txt").write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
