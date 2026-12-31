@@ -68,8 +68,8 @@ def load_scope(path: str | Path) -> dict:
         raise ValueError("network_addresses must contain valid IP address strings") from exc
     if len(result["network_addresses"]) != len(addresses):
         raise ValueError("network_addresses must contain unique IP address strings")
-    if not isinstance(ports, list) or not ports or len(ports) > 32:
-        raise ValueError("network_ports must be a non-empty list with at most 32 ports for --network")
+    if not isinstance(ports, list) or len(ports) > 32:
+        raise ValueError("network_ports must be a list with at most 32 ports")
     if any(not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535 for port in ports):
         raise ValueError("network_ports must contain integers from 1 to 65535")
     if len(set(ports)) != len(ports):
