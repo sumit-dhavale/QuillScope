@@ -150,15 +150,21 @@ def run_feroxbuster(target: str, scope_file: str | Path, output: str | Path) -> 
     folder = Path(output)
     folder.mkdir(parents=True, exist_ok=True)
     raw_file = folder / "feroxbuster-raw.jsonl"
-    proc = _run("feroxbuster", [
+    args = [
         "-u", target, "--json", "--silent", "--threads", "2",
-        "--rate-limit", "2", "--depth", str(scope["max_depth"]),
+        "--scan-limit", "1", "--rate-limit", "2",
         "--time-limit", "60s", "--timeout", str(scope["timeout_seconds"]),
-        "--no-state",
-    ], timeout=75)
+        "--no-state", "-o", str(raw_file),
+    ]
+    if scope["max_depth"] == 0:
+        args.append("--no-recursion")
+    else:
+        args.extend(["--depth", str(scope["max_depth"])])
+    _run("feroxbuster", args, timeout=75)
+    raw_output = raw_file.read_text(encoding="utf-8", errors="replace") if raw_file.exists() else ""
     findings = []
     errors = []
-    for line in proc.stdout.splitlines():
+    for line in raw_output.splitlines():
         try:
             row = json.loads(line)
         except json.JSONDecodeError:
@@ -172,10 +178,11 @@ def run_feroxbuster(target: str, scope_file: str | Path, output: str | Path) -> 
                     "content_length": row.get("content_length"),
                     "type": row.get("type"),
                 })
+    raw_file.unlink(missing_ok=True)
     result = {
         "schema_version": 1, "target": target, "mode": "feroxbuster",
         "findings": findings, "count": len(findings),
-        "limits": {"threads": 2, "rate_per_second": 2, "time_limit_seconds": 60,
+        "limits": {"threads": 2, "scan_limit": 1, "rate_per_second": 2, "time_limit_seconds": 60,
                    "depth": scope["max_depth"], "redirects": "not enabled"},
         "safety_note": "Exact-origin target validation; low request rate and bounded duration/depth. Review server-side scope before use.",
     }
