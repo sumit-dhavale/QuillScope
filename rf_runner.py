@@ -32,7 +32,7 @@ def run_assessment(target: str, scope_file: str | Path | None, output: str | Pat
         scope_path.write_text(json.dumps({
             "schema_version": 1,
             "origins": [exact_origin]
-        }, indent=2) + "\\n", encoding="utf-8")
+        }, indent=2) + "\n", encoding="utf-8")
     else:
         scope_path = Path(scope_file)
     scope = rf_scope.load_scope(scope_path)
