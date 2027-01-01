@@ -126,18 +126,28 @@ def integration_inventory(executed_tools: set[str] | None = None) -> list[dict]:
     executed = executed_tools or set()
     detected = {row["name"]: row for row in inventory()}
     rows = []
-    for name in TOOLS:
-        probe = detected[name]
+    for name in list(TOOLS) + ["shodan", "censys"]:
+        if name in detected:
+            probe = detected[name]
+            is_detected = bool(probe["available"])
+            detection_status = probe["status"]
+            version, path, error = probe["version"], probe["path"], probe["error"]
+        elif name == "shodan":
+            import os
+            is_detected = bool(os.environ.get("SHODAN_API_KEY"))
+            detection_status = "CONFIGURED" if is_detected else "NOT_CONFIGURED"
+            version, path, error = None, None, None if is_detected else "SHODAN_API_KEY not set"
+        else:
+            import os
+            is_detected = bool(os.environ.get("CENSYS_API_ID") and os.environ.get("CENSYS_API_SECRET"))
+            detection_status = "CONFIGURED" if is_detected else "NOT_CONFIGURED"
+            version, path, error = None, None, None if is_detected else "CENSYS_API_ID/CENSYS_API_SECRET not set"
         adapter = INTEGRATIONS.get(name)
         rows.append({
-            "name": name,
-            "detected": bool(probe["available"]),
-            "detection_status": probe["status"],
-            "integrated": adapter is not None,
-            "adapter": adapter,
-            "executed": name in executed,
-            "version": probe["version"],
-            "path": probe["path"],
-            "error": probe["error"],
+            "name": name, "detected": is_detected,
+            "detection_status": detection_status,
+            "integrated": adapter is not None, "adapter": adapter,
+            "executed": name in executed, "version": version,
+            "path": path, "error": error,
         })
     return rows
