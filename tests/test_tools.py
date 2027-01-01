@@ -47,6 +47,24 @@ class ToolHealthTests(unittest.TestCase):
         for name in ("waymore", "uro", "xnLinkFinder", "x8", "feroxbuster"):
             self.assertIn(name, rf_tools.TOOLS)
 
+    @patch("rf_tools.inventory")
+    def test_detection_and_integration_are_separate_states(self, inventory):
+        inventory.return_value = [
+            {"name": "subfinder", "available": True, "status": "AVAILABLE",
+             "version": "v1", "path": "/usr/bin/subfinder", "error": None},
+            {"name": "httpx", "available": True, "status": "AVAILABLE",
+             "version": "v1", "path": "/usr/bin/httpx", "error": None},
+        ]
+        rows = rf_tools.integration_inventory({"subfinder"})
+        subfinder = next(row for row in rows if row["name"] == "subfinder")
+        httpx = next(row for row in rows if row["name"] == "httpx")
+        self.assertTrue(subfinder["detected"])
+        self.assertTrue(subfinder["integrated"])
+        self.assertTrue(subfinder["executed"])
+        self.assertTrue(httpx["detected"])
+        self.assertTrue(httpx["integrated"])
+        self.assertFalse(httpx["executed"])
+
 
 if __name__ == "__main__":
     unittest.main()
