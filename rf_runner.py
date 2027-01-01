@@ -13,6 +13,7 @@ import rf_network
 import rf_nmap
 import rf_report
 import rf_tools
+import rf_extended
 
 
 def run_assessment(target: str, scope_file: str | Path | None, output: str | Path,
@@ -56,13 +57,25 @@ def run_assessment(target: str, scope_file: str | Path | None, output: str | Pat
     scoped_hosts = {urlsplit(origin).hostname for origin in scope["origins"]}
     if domain in scoped_hosts:
         execute("waymore", rf_discovery.run_waymore, domain, scope_path, folder)
+        execute("gau", rf_extended.run_gau, target, scope_path, folder)
+        execute("waybackurls", rf_extended.run_waybackurls, target, scope_path, folder)
     else:
-        results.append({"module": "waymore", "status": "skipped",
-                        "reason": "target hostname is not an exact hostname in scope origins"})
+        for name in ("waymore", "gau", "waybackurls"):
+            results.append({"module": name, "status": "skipped",
+                            "reason": "target hostname is not an exact hostname in scope origins"})
+    execute("dnsx", rf_extended.run_dnsx, domain, folder)
+    execute("shodan", rf_extended.run_shodan, target, folder)
+    execute("censys", rf_extended.run_censys, target, folder)
 
     if active:
         execute("web_baseline", rf_web.run_web, target, scope_path, folder)
+        execute("httpx", rf_extended.run_httpx, target, scope_path, folder)
+        execute("whatweb", rf_extended.run_whatweb, target, scope_path, folder)
+        execute("wafw00f", rf_extended.run_wafw00f, target, scope_path, folder)
         execute("same_origin_crawl", rf_crawl.run_crawl, target, scope_path, folder)
+        execute("katana", rf_extended.run_katana, target, scope_path, folder)
+        if parsed.scheme == "https":
+            execute("tlsx", rf_extended.run_tlsx, target, scope_path, folder)
         if parsed.scheme == "https":
             execute("tls_inspection", rf_tls.run_tls, target, scope_path, folder)
         else:
@@ -71,12 +84,19 @@ def run_assessment(target: str, scope_file: str | Path | None, output: str | Pat
         if scope["network_addresses"] and scope["network_ports"]:
             execute("tcp_reachability", rf_network.run_network, target, scope_path, folder)
             execute("nmap_service_discovery", rf_nmap.run_nmap, target, scope_path, folder)
+            execute("naabu", rf_extended.run_naabu, target, scope_path, folder)
         else:
             results.append({"module": "network_and_nmap", "status": "skipped",
                             "reason": "scope has no explicit network_addresses and network_ports"})
         execute("feroxbuster", rf_discovery.run_feroxbuster, target, scope_path, folder)
         if wordlist is not None:
             execute("x8", rf_discovery.run_x8, target, wordlist, scope_path, folder)
+            execute("ffuf", rf_extended.run_ffuf, target, wordlist, scope_path, folder)
+        else:
+            results.append({"module": "ffuf", "status": "skipped",
+                            "reason": "provide --wordlist to enable bounded content discovery"})
+        execute("arjun", rf_extended.run_arjun, target, scope_path, folder)
+        execute("nuclei", rf_extended.run_nuclei, target, scope_path, folder)
         else:
             results.append({"module": "x8", "status": "skipped",
                             "reason": "provide --wordlist to enable active parameter discovery"})
