@@ -208,8 +208,9 @@ def run_nuclei(target: str, scope_file: str | Path, output: str | Path) -> dict:
                     "classification": "Unvalidated template matches; manually verify before reporting."})
 
 
-def _api_json(url: str, headers: dict, timeout: int = 20) -> dict:
-    request = urllib.request.Request(url, headers=headers)
+def _api_json(url: str, headers: dict, timeout: int = 20, body: dict | None = None) -> dict:
+    payload = json.dumps(body).encode("utf-8") if body is not None else None
+    request = urllib.request.Request(url, data=payload, headers=headers, method="POST" if payload is not None else "GET")
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read(2_000_000).decode("utf-8"))
@@ -235,7 +236,8 @@ def run_censys(target: str, output: str | Path) -> dict:
     host = urlsplit(target).hostname or target
     token = base64.b64encode(f"{uid}:{secret}".encode()).decode()
     data = _api_json("https://api.platform.censys.io/v3/global/search/query",
-                     {"Authorization": f"Basic {token}", "Content-Type": "application/json"})
+                     {"Authorization": f"Basic {token}", "Content-Type": "application/json"},
+                     body={"q": host, "per_page": 5})
     # API credentials are never included in the output. Query response may be limited by provider access.
     return _save(output, "censys", host, {"response": data, "credential_source": "CENSYS_API_ID/CENSYS_API_SECRET",
                     "note": "Provider API response retained; validate host association before using as target evidence."})
