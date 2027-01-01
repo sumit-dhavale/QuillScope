@@ -28,7 +28,7 @@ class ToolHealthTests(unittest.TestCase):
     @patch("rf_tools.shutil.which", return_value="/usr/bin/nuclei")
     def test_compatibility_warning_is_not_marked_unavailable(self, _which, run):
         run.return_value = subprocess.CompletedProcess(
-            ["nuclei", "-version"], "v3.4.0", "WARNING: fallback to encoding/json", 0
+            ["nuclei", "-version"], 0, "v3.4.0", "WARNING: fallback to encoding/json"
         )
         result = rf_tools.inspect_tool("nuclei", "nuclei", ["-version"], ["-h"])
         self.assertTrue(result.available)
