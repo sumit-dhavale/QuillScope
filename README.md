@@ -59,6 +59,46 @@ reconforge --crawl -t https://staging.example.com/ --scope scope.json
 
 The crawler is limited by `max_pages`, `max_js_files`, `max_depth` and `timeout_seconds`. It discovers same-origin links, JavaScript assets, URL paths, query parameter names and HTML form fields without submitting forms. Query values are not saved and query-bearing URLs are not requested. External origins are excluded. Redirects are not followed.
 
+### Historical URL collection
+
+```sh
+reconforge --waymore -t staging.example.com --scope scope.json
+```
+
+Runs Waymore in URL-only mode for a hostname that exactly matches an origin in the scope manifest. Archived results are filtered to the exact authorised origin; query strings and values are removed before evidence is saved.
+
+### URL normalisation
+
+```sh
+reconforge --uro --input archived-urls.txt --scope scope.json
+```
+
+Runs uro on a local URL list after filtering it to exact scoped origins. Query strings are removed before the tool receives the list.
+
+### JavaScript endpoint extraction
+
+```sh
+reconforge --xnlinkfinder --input ./downloaded-js --scope scope.json
+```
+
+Runs xnLinkFinder against a local file or directory only; it does not ask xnLinkFinder to crawl a remote target. Relative paths are prefixed using the single origin in the scope manifest. Extracted endpoints are filtered and query values are removed before evidence is saved.
+
+### Hidden parameter discovery
+
+```sh
+reconforge --x8 -t https://staging.example.com/search --wordlist ./params.txt --scope scope.json
+```
+
+This is an active test. It requires an exact scoped URL and a local wordlist. ReconForge caps the wordlist at 100 entries, uses one worker, adds a delay between requests, limits the per-request parameter batch, sets a request timeout and does not enable redirect following. Use only where the program explicitly permits parameter discovery.
+
+### Recursive content discovery
+
+```sh
+reconforge --feroxbuster -t https://staging.example.com/ --scope scope.json
+```
+
+Runs Feroxbuster with two threads, a low request rate, the scope depth limit and a 60-second time limit. Redirect following is not enabled. Confirm that directory/content discovery is permitted by the program before running it.
+
 ### TLS inspection
 
 ```sh
@@ -135,11 +175,13 @@ This offline feature summarizes redacted analyst records. Classifications are su
 | Capability | Status |
 |---|---|
 | Package inventory and offline review | Implemented |
-| Tool presence/version inventory | Implemented |
+| Tool health checks and presence/version inventory | Implemented |
 | Passive subdomain collection and DNS resolution | Implemented |
 | Scope manifest and exact-origin enforcement | Implemented |
 | Bounded HTTP baseline and configuration observations | Implemented |
 | Same-origin crawler and JavaScript/API endpoint inventory | Implemented |
+| Waymore historical URL collection, uro URL normalization, xnLinkFinder local-file extraction | Implemented |
+| x8 bounded active parameter discovery and Feroxbuster bounded content discovery | Implemented |
 | Verified TLS certificate/session inspection | Implemented |
 | Explicit-IP/port TCP reachability checks | Implemented |
 | Nmap TCP service discovery on explicit scope | Implemented |
