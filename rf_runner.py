@@ -38,10 +38,12 @@ def run_assessment(target: str, scope_file: str | Path | None, output: str | Pat
     scope = rf_scope.load_scope(scope_path)
     rf_scope.authorize_url(target, scope)
     results, errors = [], []
+    module_outputs = {}
 
     def execute(name, function, *args):
         try:
             value = function(*args)
+            module_outputs[name] = value
             results.append({"module": name, "status": "completed"})
             return value
         except (ValueError, OSError, RuntimeError, KeyError, TypeError) as exc:
@@ -79,9 +81,25 @@ def run_assessment(target: str, scope_file: str | Path | None, output: str | Pat
                             "reason": "provide --wordlist to enable active parameter discovery"})
 
     report = execute("assessment_report", rf_report.build_assessment, folder)
+    executed_tools = set()
+    passive_data = module_outputs.get("passive_recon") or {}
+    passive_errors = passive_data.get("errors", {})
+    for tool_name in ("subfinder", "assetfinder", "amass"):
+        if tool_name not in passive_errors and tool_name in passive_data.get("sources", {}):
+            executed_tools.add(tool_name)
+    module_by_name = {item["module"]: item["status"] for item in results}
+    for tool_name, module_name in (
+        ("waymore", "waymore"),
+        ("feroxbuster", "feroxbuster"),
+        ("x8", "x8"),
+        ("nmap", "nmap_service_discovery"),
+    ):
+        if module_by_name.get(module_name) == "completed":
+            executed_tools.add(tool_name)
     summary = {
         "schema_version": 1, "target": target, "active_mode": bool(active),
         "modules": results, "errors": errors,
+        "toolchain": rf_tools.integration_inventory(executed_tools),
         "note": "Automated output is reconnaissance evidence, not confirmed vulnerabilities. Verify authorisation and manually validate findings.",
         "report_generated": report is not None,
     }
