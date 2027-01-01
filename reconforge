@@ -138,6 +138,7 @@ def main():
         print('network     Explicit-IP/port TCP reachability checks')
         print('nmap        Explicit-scope Nmap TCP service discovery')
         print('assessment  Combine available evidence for one target')
+        print('run         One-command passive assessment; --active enables bounded active checks')
         return
     if args.check_tools:
         print('Tool               Status       Version / details')
