@@ -22,7 +22,7 @@ class ExtendedAdapterTests(unittest.TestCase):
     def test_dnsx_writes_structured_evidence(self):
         with tempfile.TemporaryDirectory() as td:
             with patch.object(rf_extended, "_run") as run:
-                run.return_value.stdout = "staging.example.com A 192.0.2.10\\n"
+                run.return_value = __import__("subprocess").CompletedProcess(["naabu"], 0, "192.0.2.10:443\\n", "")
                 result = rf_extended.run_dnsx("staging.example.com", td)
             self.assertEqual(result["record_count"], 1)
             self.assertTrue((Path(td) / "dnsx.json").is_file())
