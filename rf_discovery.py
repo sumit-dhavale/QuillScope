@@ -119,6 +119,10 @@ def run_x8(target: str, wordlist: str | Path, scope_file: str | Path,
     words = words[:100]
     if not words:
         raise ValueError("x8 wordlist contains no usable parameter names")
+    # x8 opens its output path before ReconForge can read it, so create the
+    # destination directory before launching the subprocess.
+    folder = Path(output)
+    folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="reconforge-x8-") as td:
         limited = Path(td) / "parameters.txt"
         limited.write_text("\n".join(words) + "\n", encoding="utf-8")
@@ -128,8 +132,6 @@ def run_x8(target: str, wordlist: str | Path, scope_file: str | Path,
             "--learn-requests", "1", "-m", "100", "-o", str(Path(output) / "x8-raw.txt"),
             "--disable-colors", "--disable-progress-bar",
         ], timeout=180)
-    folder = Path(output)
-    folder.mkdir(parents=True, exist_ok=True)
     raw_file = folder / "x8-raw.txt"
     raw = raw_file.read_text(encoding="utf-8", errors="replace") if raw_file.exists() else proc.stdout
     # Keep findings as redacted lines; raw query values and response bodies are not stored.
