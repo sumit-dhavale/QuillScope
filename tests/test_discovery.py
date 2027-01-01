@@ -81,6 +81,24 @@ class DiscoveryAdapterTests(unittest.TestCase):
             self.assertEqual(args[args.index("-W") + 1], "1")
             self.assertNotIn("--follow-redirects", args)
 
+    def test_x8_creates_output_directory_before_launch(self):
+        with tempfile.TemporaryDirectory() as td:
+            scope = self._scope(td)
+            wordlist = Path(td) / "params.txt"
+            wordlist.write_text("debug\\nadmin\\n")
+            out = Path(td) / "new-output"
+            def fake_run(binary, args, timeout, stdin=None):
+                self.assertTrue(out.is_dir())
+                class Result:
+                    stdout = "No parameters found"
+                return Result()
+            with patch.object(rf_discovery, "_run", side_effect=fake_run):
+                result = rf_discovery.run_x8(
+                    "https://staging.example.com/", wordlist, scope, out
+                )
+            self.assertTrue((out / "x8.json").is_file())
+            self.assertEqual(result["wordlist_entries"], 2)
+
     def test_feroxbuster_rejects_out_of_scope_before_execution(self):
         with tempfile.TemporaryDirectory() as td:
             scope = self._scope(td)
