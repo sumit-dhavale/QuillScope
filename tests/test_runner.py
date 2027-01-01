@@ -7,6 +7,15 @@ import rf_runner
 
 
 class RunnerTests(unittest.TestCase):
+    def setUp(self):
+        self.toolchain_patch = patch.object(
+            rf_runner.rf_tools, "integration_inventory", return_value=[]
+        )
+        self.toolchain_patch.start()
+
+    def tearDown(self):
+        self.toolchain_patch.stop()
+
     def _scope(self, folder):
         path = Path(folder) / "scope.json"
         path.write_text('{"schema_version":1,"origins":["https://staging.example.com"]}')
