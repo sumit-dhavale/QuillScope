@@ -67,9 +67,8 @@ def run_waymore(domain: str, scope_file: str | Path, output: str | Path) -> dict
                 timeout=180)
     raw = raw_file.read_text(encoding="utf-8", errors="replace") if raw_file.exists() else proc.stdout
     urls = [safe for line in raw.splitlines() if (safe := _safe_url_line(line, scope))]
+    raw_file.unlink(missing_ok=True)
     result = _write_result(folder, "waymore", domain, urls)
-    result["raw_output_file"] = raw_file.name
-    (folder / "waymore.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result
 
 
@@ -93,14 +92,17 @@ def run_xnlinkfinder(input_file: str | Path, scope_file: str | Path,
         raise ValueError("xnLinkFinder input must be an existing local file or directory")
     if source.is_dir() and any(p.is_symlink() for p in source.rglob("*")):
         raise ValueError("xnLinkFinder input directory must not contain symlinks")
+    if len(scope["origins"]) != 1:
+        raise ValueError("xnLinkFinder currently requires exactly one scoped origin for safe relative-URL prefixing")
     dest = Path(output)
     dest.mkdir(parents=True, exist_ok=True)
     raw_file = dest / "xnlinkfinder-raw.txt"
-    _run("xnLinkFinder", ["-i", str(source), "-o", str(raw_file), "-ow"],
-         timeout=120)
+    _run("xnLinkFinder", ["-i", str(source), "-o", str(raw_file), "-ow",
+                          "-sp", scope["origins"][0]], timeout=120)
     raw = raw_file.read_text(encoding="utf-8", errors="replace") if raw_file.exists() else ""
     urls = [safe for line in raw.splitlines() if (safe := _safe_url_line(line, scope))]
-    return _write_result(dest, "xnlinkfinder", ",".join(scope["origins"]), urls)
+    raw_file.unlink(missing_ok=True)
+    return _write_result(dest, "xnlinkfinder", scope["origins"][0], urls)
 
 
 def run_x8(target: str, wordlist: str | Path, scope_file: str | Path,
@@ -132,10 +134,10 @@ def run_x8(target: str, wordlist: str | Path, scope_file: str | Path,
     # Keep findings as redacted lines; raw query values and response bodies are not stored.
     findings = [line.strip()[:500] for line in raw.splitlines()
                 if line.strip() and ("found" in line.lower() or "parameter" in line.lower())]
+    raw_file.unlink(missing_ok=True)
     result = {
         "schema_version": 1, "target": target, "mode": "x8",
         "wordlist_entries": len(words), "findings_summary": findings,
-        "raw_output_file": raw_file.name,
         "safety_note": "Exact-origin target validation; one worker, 250ms delay, 100-parameter cap, no redirect-follow flag. Active requests were sent.",
     }
     (folder / "x8.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
@@ -154,7 +156,6 @@ def run_feroxbuster(target: str, scope_file: str | Path, output: str | Path) -> 
         "--time-limit", "60s", "--timeout", str(scope["timeout_seconds"]),
         "--no-state",
     ], timeout=75)
-    raw_file.write_text(proc.stdout, encoding="utf-8")
     findings = []
     errors = []
     for line in proc.stdout.splitlines():
@@ -174,7 +175,6 @@ def run_feroxbuster(target: str, scope_file: str | Path, output: str | Path) -> 
     result = {
         "schema_version": 1, "target": target, "mode": "feroxbuster",
         "findings": findings, "count": len(findings),
-        "raw_output_file": raw_file.name,
         "limits": {"threads": 2, "rate_per_second": 2, "time_limit_seconds": 60,
                    "depth": scope["max_depth"], "redirects": "not enabled"},
         "safety_note": "Exact-origin target validation; low request rate and bounded duration/depth. Review server-side scope before use.",
