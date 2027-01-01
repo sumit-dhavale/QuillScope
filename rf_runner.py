@@ -103,9 +103,6 @@ def run_assessment(target: str, scope_file: str | Path | None, output: str | Pat
             execute("x8", rf_discovery.run_x8, target, wordlist, scope_path, folder)
             execute("ffuf", rf_extended.run_ffuf, target, wordlist, scope_path, folder)
         else:
-            results.append({"module": "ffuf", "status": "skipped",
-                            "reason": "provide --wordlist to enable bounded content discovery"})
-        else:
             results.append({"module": "x8", "status": "skipped",
                             "reason": "provide --wordlist to enable active parameter discovery"})
             results.append({"module": "ffuf", "status": "skipped",
