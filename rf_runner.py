@@ -85,9 +85,10 @@ def run_assessment(target: str, scope_file: str | Path | None, output: str | Pat
         execute("katana", rf_extended.run_katana, target, scope_path, folder)
         if parsed.scheme == "https":
             execute("tlsx", rf_extended.run_tlsx, target, scope_path, folder)
-        if parsed.scheme == "https":
             execute("tls_inspection", rf_tls.run_tls, target, scope_path, folder)
         else:
+            results.append({"module": "tlsx", "status": "skipped",
+                            "reason": "TLS metadata collection requires HTTPS"})
             results.append({"module": "tls_inspection", "status": "skipped",
                             "reason": "TLS inspection requires an HTTPS target"})
         if scope["network_addresses"] and scope["network_ports"]:
@@ -104,11 +105,13 @@ def run_assessment(target: str, scope_file: str | Path | None, output: str | Pat
         else:
             results.append({"module": "ffuf", "status": "skipped",
                             "reason": "provide --wordlist to enable bounded content discovery"})
-        execute("arjun", rf_extended.run_arjun, target, scope_path, folder)
-        execute("nuclei", rf_extended.run_nuclei, target, scope_path, folder)
         else:
             results.append({"module": "x8", "status": "skipped",
                             "reason": "provide --wordlist to enable active parameter discovery"})
+            results.append({"module": "ffuf", "status": "skipped",
+                            "reason": "provide --wordlist to enable bounded content discovery"})
+        execute("arjun", rf_extended.run_arjun, target, scope_path, folder)
+        execute("nuclei", rf_extended.run_nuclei, target, scope_path, folder)
 
     report = execute("assessment_report", rf_report.build_assessment, folder)
     executed_tools = set()
