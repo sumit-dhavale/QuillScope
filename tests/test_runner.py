@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -52,8 +53,8 @@ class RunnerTests(unittest.TestCase):
     def test_scope_is_derived_when_omitted(self):
         with tempfile.TemporaryDirectory() as td:
             output = Path(td) / "out"
-            with patch.object(rf_runner.rf_recon, "run_passive", return_value={}), \\
-                 patch.object(rf_runner.rf_discovery, "run_waymore", return_value={}), \\
+            with patch.object(rf_runner.rf_recon, "run_passive", return_value={}), \
+                 patch.object(rf_runner.rf_discovery, "run_waymore", return_value={}), \
                  patch.object(rf_runner.rf_report, "build_assessment", return_value={}):
                 result = rf_runner.run_assessment(
                     "https://staging.example.com/path", None, output
