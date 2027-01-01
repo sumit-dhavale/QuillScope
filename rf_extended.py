@@ -235,7 +235,7 @@ def run_censys(target: str, output: str | Path) -> dict:
         raise ValueError("Set CENSYS_API_ID and CENSYS_API_SECRET to enable Censys enrichment")
     host = urlsplit(target).hostname or target
     token = base64.b64encode(f"{uid}:{secret}".encode()).decode()
-    data = _api_json("https://api.platform.censys.io/v3/global/search/query",
+    data = _api_json("https://search.censys.io/api/v2/hosts/search",
                      {"Authorization": f"Basic {token}", "Content-Type": "application/json"},
                      body={"q": host, "per_page": 5})
     # API credentials are never included in the output. Query response may be limited by provider access.
