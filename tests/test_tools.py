@@ -62,7 +62,7 @@ class ToolHealthTests(unittest.TestCase):
         self.assertTrue(subfinder["integrated"])
         self.assertTrue(subfinder["executed"])
         self.assertTrue(httpx["detected"])
-        self.assertFalse(httpx["integrated"])
+        self.assertTrue(httpx["integrated"])
         self.assertFalse(httpx["executed"])
 
 
