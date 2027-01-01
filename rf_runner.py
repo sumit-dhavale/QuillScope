@@ -12,6 +12,7 @@ import rf_tls
 import rf_network
 import rf_nmap
 import rf_report
+import rf_tools
 
 
 def run_assessment(target: str, scope_file: str | Path | None, output: str | Path,
