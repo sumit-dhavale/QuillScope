@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+import subprocess
 from unittest.mock import patch
 import rf_extended
 
@@ -22,7 +23,7 @@ class ExtendedAdapterTests(unittest.TestCase):
     def test_dnsx_writes_structured_evidence(self):
         with tempfile.TemporaryDirectory() as td:
             with patch.object(rf_extended, "_run") as run:
-                run.return_value = __import__("subprocess").CompletedProcess(["naabu"], 0, "192.0.2.10:443\\n", "")
+                run.return_value.stdout = "staging.example.com A 192.0.2.10\\n"
                 result = rf_extended.run_dnsx("staging.example.com", td)
             self.assertEqual(result["record_count"], 1)
             self.assertTrue((Path(td) / "dnsx.json").is_file())
@@ -39,6 +40,7 @@ class ExtendedAdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             scope = self._scope(td)
             with patch.object(rf_extended, "_run") as run:
+                run.return_value = subprocess.CompletedProcess(["naabu"], 0, "192.0.2.10:443\\n", "")
                 result = rf_extended.run_naabu("https://staging.example.com/", scope, Path(td) / "out")
             self.assertEqual(result["scope_ports"], [443])
             run.assert_called_once()
