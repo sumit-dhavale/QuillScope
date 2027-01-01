@@ -1,7 +1,7 @@
 name: ReconForge tests
 on:
   push:
-    branches: [main, inventory-reports, reconforge-engine]
+    branches: [main, inventory-reports, reconforge-engine, reconforge-tool-integrations]
   pull_request:
   workflow_dispatch:
 permissions:

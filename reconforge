@@ -17,6 +17,7 @@ import rf_tls
 import rf_network
 import rf_nmap
 import rf_report
+import rf_discovery
 
 def report(folder):
     data = json.loads((folder/'inventory.json').read_text())
@@ -49,48 +50,75 @@ def main():
     parser.add_argument('--tls', action='store_true', help='Inspect verified TLS certificate and negotiated session')
     parser.add_argument('--network', action='store_true', help='Check explicitly scoped IP/port TCP reachability')
     parser.add_argument('--nmap', action='store_true', help='Run low-rate Nmap service discovery on explicit IP/port scope')
+    parser.add_argument('--waymore', action='store_true', help='Collect historical URLs for an exact in-scope domain')
+    parser.add_argument('--uro', action='store_true', help='Normalize and deduplicate an in-scope URL list from --input')
+    parser.add_argument('--xnlinkfinder', action='store_true', help='Extract endpoints from a local file/directory using xnLinkFinder')
+    parser.add_argument('--x8', action='store_true', help='Run bounded active parameter discovery using --wordlist')
+    parser.add_argument('--feroxbuster', action='store_true', help='Run bounded recursive content discovery')
+    parser.add_argument('--wordlist', type=Path, help='Local parameter wordlist required by --x8')
     parser.add_argument('--scope', type=Path, help='JSON scope manifest required for active web/TLS/network modes')
     parser.add_argument('--full', action='store_true', help='Reserved; full workflow unavailable')
     parser.add_argument('--output', type=Path, default=Path.home()/'.local/share/reconforge')
     parser.add_argument("--input", type=Path, help="Redacted review JSONL file")
     args = parser.parse_args()
-    if args.check_tools and (args.action or args.report or args.assessment_report or args.list_modules or args.target or args.web or args.crawl or args.tls or args.network or args.nmap or args.scope):
+    if args.check_tools and (args.action or args.report or args.assessment_report or args.list_modules or args.target or args.web or args.crawl or args.tls or args.network or args.nmap or args.waymore or args.uro or args.xnlinkfinder or args.x8 or args.feroxbuster or args.scope):
         parser.error('--check-tools cannot be combined with another command')
     if args.target and args.action:
         parser.error('Target mode cannot be combined with inventory/review')
-    modes = [args.web, args.crawl, args.tls, args.network, args.nmap]
+    modes = [args.web, args.crawl, args.tls, args.network, args.nmap, args.x8, args.feroxbuster]
     if sum(modes) > 1:
-        parser.error('Choose only one active mode: --web, --crawl, --tls, --network or --nmap')
+        parser.error('Choose only one active mode: --web, --crawl, --tls, --network, --nmap, --x8 or --feroxbuster')
     active = any(modes)
     if active and (not args.target or not args.scope):
         parser.error('Active modes require -t/--target URL and --scope FILE')
-    if args.scope and not active:
-        parser.error('--scope can only be used with an active mode')
+    if args.scope and not (active or args.waymore or args.uro or args.xnlinkfinder):
+        parser.error('--scope can only be used with a scope-aware module')
+    if (args.waymore or args.uro or args.xnlinkfinder) and not args.scope:
+        parser.error('--waymore, --uro and --xnlinkfinder require --scope')
+    if args.x8 and not args.wordlist:
+        parser.error('--x8 requires --wordlist')
+    if args.wordlist and not args.x8:
+        parser.error('--wordlist can only be used with --x8')
+    if (args.uro or args.xnlinkfinder) and not args.input:
+        parser.error('--uro and --xnlinkfinder require --input FILE')
+    if args.uro and args.xnlinkfinder:
+        parser.error('Choose only one input-file discovery module')
     if active and args.passive:
         parser.error('Active and passive modes are separate')
     if args.target and args.full:
         parser.error('The full workflow is not available yet')
     if args.passive and not args.target:
         parser.error('--passive requires -t/--target')
-    if (args.action == "review") != (args.input is not None):
+    if args.waymore and not args.target:
+        parser.error('--waymore requires -t/--target domain')
+    if args.action == "review" and not args.input:
         parser.error("Use review with --input FILE")
-    if sum([bool(args.action), args.report is not None, args.assessment_report is not None, args.list_modules, args.check_tools, bool(args.target)]) != 1:
-        parser.error('Choose inventory, review, -t TARGET, --check-tools, --report ID, --assessment-report DIR or --list-modules')
+    if args.input and args.action != "review" and not (args.uro or args.xnlinkfinder):
+        parser.error("--input is only valid with review, --uro or --xnlinkfinder")
+    if args.action != "review" and not args.input and (args.uro or args.xnlinkfinder):
+        parser.error("--uro and --xnlinkfinder require --input FILE")
+    if sum([bool(args.action), args.report is not None, args.assessment_report is not None, args.list_modules, args.check_tools, bool(args.target and not args.waymore and not args.x8 and not args.feroxbuster), args.waymore, args.uro, args.xnlinkfinder, args.x8, args.feroxbuster]) != 1:
+        parser.error('Choose inventory, review, -t TARGET, --check-tools, --report ID, --assessment-report DIR or --list-modules or a discovery module')
     if args.list_modules:
         print('inventory   Local dpkg packages')
         print('review      Summarize analyst evidence')
         print('passive     Passive subdomain and DNS reconnaissance')
+        print('waymore     Historical URL collection for an exact scoped domain')
+        print('uro         URL normalisation and deduplication from a local URL list')
+        print('xnlinkfinder Endpoint extraction from local files/directories')
+        print('x8          Bounded active hidden-parameter discovery')
+        print('feroxbuster Bounded recursive content discovery')
         print('web         Scope-gated HTTP baseline and config observations')
         print('crawl       Bounded same-origin crawling and JS/API endpoint inventory')
         print('tls         Verified TLS certificate and session inspection')
         print('network     Explicit-IP/port TCP reachability checks')
         print('nmap        Explicit-scope Nmap TCP service discovery')
-        print('assessment  Combine recon, web, crawl, TLS and network evidence')
+        print('assessment  Combine available evidence for one target')
         return
     if args.check_tools:
-        print('Tool               Available  Version / status')
+        print('Tool               Status       Version / details')
         for tool in rf_tools.inventory():
-            print(f"{tool['name']:18} {str(tool['available']):9} {tool['version'] or tool['error']}")
+            print(f"{tool['name']:18} {tool['status']:12} {tool['version'] or tool['error'] or 'no details'}")
         return
     os.umask(0o077)
     print('ReconForge  |  Prepared by Sam')
@@ -109,6 +137,31 @@ def main():
             folder = args.output / ('assessment-' + safe_target)
         else:
             folder = None
+        if args.waymore:
+            result = rf_discovery.run_waymore(args.target, args.scope, folder)
+            print(f"Waymore complete: {result['count']} in-scope URLs")
+            print(folder)
+            return
+        if args.uro:
+            result = rf_discovery.run_uro(args.input, args.scope, args.output / 'uro')
+            print(f"uro complete: {result['count']} normalized in-scope URLs")
+            print(args.output / 'uro')
+            return
+        if args.xnlinkfinder:
+            result = rf_discovery.run_xnlinkfinder(args.input, args.scope, args.output / 'xnlinkfinder')
+            print(f"xnLinkFinder complete: {result['count']} in-scope endpoints")
+            print(args.output / 'xnlinkfinder')
+            return
+        if args.x8:
+            result = rf_discovery.run_x8(args.target, args.wordlist, args.scope, folder)
+            print(f"x8 complete: {len(result['findings_summary'])} finding summaries")
+            print(folder)
+            return
+        if args.feroxbuster:
+            result = rf_discovery.run_feroxbuster(args.target, args.scope, folder)
+            print(f"Feroxbuster complete: {result['count']} in-scope results")
+            print(folder)
+            return
         if args.web:
             result = rf_web.run_web(args.target, args.scope, folder)
             print(f"Scoped web baseline complete: {result['requests_sent']} GET requests")
