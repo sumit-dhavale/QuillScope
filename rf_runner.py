@@ -1,6 +1,7 @@
 """Single-command, scope-gated ReconForge assessment orchestration."""
 from __future__ import annotations
 import json
+import os
 from pathlib import Path
 from urllib.parse import urlsplit
 import rf_scope
@@ -64,8 +65,16 @@ def run_assessment(target: str, scope_file: str | Path | None, output: str | Pat
             results.append({"module": name, "status": "skipped",
                             "reason": "target hostname is not an exact hostname in scope origins"})
     execute("dnsx", rf_extended.run_dnsx, domain, folder)
-    execute("shodan", rf_extended.run_shodan, target, folder)
-    execute("censys", rf_extended.run_censys, target, folder)
+    if os.environ.get("SHODAN_API_KEY"):
+        execute("shodan", rf_extended.run_shodan, target, folder)
+    else:
+        results.append({"module": "shodan", "status": "skipped",
+                        "reason": "SHODAN_API_KEY is not configured"})
+    if os.environ.get("CENSYS_API_ID") and os.environ.get("CENSYS_API_SECRET"):
+        execute("censys", rf_extended.run_censys, target, folder)
+    else:
+        results.append({"module": "censys", "status": "skipped",
+                        "reason": "CENSYS_API_ID and CENSYS_API_SECRET are not configured"})
 
     if active:
         execute("web_baseline", rf_web.run_web, target, scope_path, folder)
