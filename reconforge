@@ -144,7 +144,7 @@ def main():
         print('Tool               Detected  Integrated  Adapter')
         for tool in rf_tools.integration_inventory():
             print(f"{tool['name']:18} {str(tool['detected']):8} {str(tool['integrated']):11} {tool['adapter'] or 'not integrated'}")
-        print("\\nDETECTED means the binary responds to a version/help probe.")
+        print("\nDETECTED means the binary responds to a version/help probe.")
         print("INTEGRATED means ReconForge has an execution adapter. Neither means it ran in an assessment.")
         return
     os.umask(0o077)
