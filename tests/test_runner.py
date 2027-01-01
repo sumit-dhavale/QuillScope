@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -48,6 +49,20 @@ class RunnerTests(unittest.TestCase):
             ferox.assert_called_once()
             x8 = next(item for item in result["modules"] if item["module"] == "x8")
             self.assertEqual(x8["status"], "skipped")
+
+    def test_scope_is_derived_when_omitted(self):
+        with tempfile.TemporaryDirectory() as td:
+            output = Path(td) / "out"
+            with patch.object(rf_runner.rf_recon, "run_passive", return_value={}), \
+                 patch.object(rf_runner.rf_discovery, "run_waymore", return_value={}), \
+                 patch.object(rf_runner.rf_report, "build_assessment", return_value={}):
+                result = rf_runner.run_assessment(
+                    "https://staging.example.com/path", None, output
+                )
+            generated = json.loads((output / "scope.json").read_text())
+            self.assertEqual(generated["schema_version"], 1)
+            self.assertEqual(generated["origins"], ["https://staging.example.com"])
+            self.assertFalse(result["active_mode"])
 
     def test_out_of_scope_target_rejected_before_any_module(self):
         with tempfile.TemporaryDirectory() as td:
