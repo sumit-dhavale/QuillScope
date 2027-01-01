@@ -58,14 +58,14 @@ def main():
     parser.add_argument('--x8', action='store_true', help='Run bounded active parameter discovery using --wordlist')
     parser.add_argument('--feroxbuster', action='store_true', help='Run bounded recursive content discovery')
     parser.add_argument('--wordlist', type=Path, help='Local parameter wordlist required by --x8')
-    parser.add_argument('--scope', type=Path, help='JSON scope manifest required for active web/TLS/network modes')
+    parser.add_argument('--scope', type=Path, help='Optional JSON scope manifest; run derives an exact-origin scope from -t when omitted')
     parser.add_argument('--full', action='store_true', help='Reserved; full workflow unavailable')
     parser.add_argument('--output', type=Path, default=Path.home()/'.local/share/reconforge')
     parser.add_argument("--input", type=Path, help="Redacted review JSONL file")
     args = parser.parse_args()
     if args.action == "run":
-        if not args.target or not args.scope:
-            parser.error("run requires -t/--target URL and --scope FILE")
+        if not args.target:
+            parser.error("run requires -t/--target URL")
         if args.input or args.report or args.assessment_report or args.list_modules or args.check_tools or args.passive or args.web or args.crawl or args.tls or args.network or args.nmap or args.waymore or args.uro or args.xnlinkfinder or args.x8 or args.feroxbuster or args.full:
             parser.error("run cannot be combined with individual module flags or other commands")
         if args.wordlist and not args.active:
