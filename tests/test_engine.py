@@ -47,7 +47,7 @@ class ReconTests(unittest.TestCase):
             subprocess.run(["sh", str(root / "install.sh")], cwd=root, env=env, check=True)
             cli = Path(td) / ".local/bin/reconforge"
             result = subprocess.run([str(cli), "--list-modules"], text=True, capture_output=True, check=True)
-            for module in ("passive", "web", "crawl", "tls", "network", "nmap", "assessment"):
+            for module in ("passive", "web", "crawl", "tls", "network", "nmap", "assessment", "run"):
                 self.assertIn(module, result.stdout)
             result = subprocess.run([str(cli), "--check-tools"], text=True, capture_output=True, check=True)
             self.assertIn("subfinder", result.stdout)

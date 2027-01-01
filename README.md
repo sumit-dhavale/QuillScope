@@ -16,6 +16,28 @@ The default `main` branch contains the complete ReconForge CLI. The installer bu
 
 ## Commands
 
+### One-command assessment
+
+```sh
+reconforge run -t https://staging.example.com/ --scope scope.json
+```
+
+The default runner performs passive subdomain/DNS collection and in-scope historical URL collection, then builds a combined JSON, Markdown and HTML report. It does not send active HTTP discovery requests by default.
+
+To include bounded active checks:
+
+```sh
+reconforge run -t https://staging.example.com/ --scope scope.json --active
+```
+
+Active mode adds the existing scoped HTTP baseline, same-origin crawler, verified TLS inspection (HTTPS only), low-rate Feroxbuster discovery and, only when the scope manifest explicitly lists IP addresses and ports, TCP reachability and Nmap service discovery. x8 is opt-in within active mode and requires a local wordlist:
+
+```sh
+reconforge run -t https://staging.example.com/ --scope scope.json --active --wordlist ./params.txt
+```
+
+Each module is recorded as completed, failed or skipped in `run.json`; a module error does not stop later modules. Output is stored in the target-specific assessment directory under the configured output folder. Confirm that every active technique is permitted by the engagement rules before using `--active`. Automated observations are not confirmed vulnerabilities.
+
 ### Local package inventory
 
 ```sh

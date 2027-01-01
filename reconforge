@@ -18,6 +18,7 @@ import rf_network
 import rf_nmap
 import rf_report
 import rf_discovery
+import rf_runner
 
 def report(folder):
     data = json.loads((folder/'inventory.json').read_text())
@@ -38,13 +39,14 @@ def report(folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', nargs='?', choices=["inventory", "review"])
+    parser.add_argument('action', nargs='?', choices=["inventory", "review", "run"])
     parser.add_argument('--report', metavar='ID', help='Rebuild a local inventory report')
     parser.add_argument('--assessment-report', type=Path, metavar='DIR', help='Build a combined report from ReconForge evidence in DIR')
     parser.add_argument('--list-modules', action='store_true')
     parser.add_argument('--check-tools', action='store_true')
     parser.add_argument('-t', '--target', help='Domain for passive mode or absolute URL for web modes')
     parser.add_argument('--passive', action='store_true', help='Run passive reconnaissance')
+    parser.add_argument('--active', action='store_true', help='For run: include bounded active checks; requires explicit scope authorisation')
     parser.add_argument('--web', action='store_true', help='Run scope-gated HTTP baseline checks')
     parser.add_argument('--crawl', action='store_true', help='Crawl same-origin pages and inventory JS/API endpoints')
     parser.add_argument('--tls', action='store_true', help='Inspect verified TLS certificate and negotiated session')
@@ -61,6 +63,28 @@ def main():
     parser.add_argument('--output', type=Path, default=Path.home()/'.local/share/reconforge')
     parser.add_argument("--input", type=Path, help="Redacted review JSONL file")
     args = parser.parse_args()
+    if args.action == "run":
+        if not args.target or not args.scope:
+            parser.error("run requires -t/--target URL and --scope FILE")
+        if args.input or args.report or args.assessment_report or args.list_modules or args.check_tools or args.passive or args.web or args.crawl or args.tls or args.network or args.nmap or args.waymore or args.uro or args.xnlinkfinder or args.x8 or args.feroxbuster or args.full:
+            parser.error("run cannot be combined with individual module flags or other commands")
+        if args.wordlist and not args.active:
+            parser.error("--wordlist with run requires --active")
+        try:
+            os.umask(0o077)
+            parsed = urlsplit(args.target)
+            safe_target = re.sub(r'[^a-zA-Z0-9_-]', '_', parsed.netloc)[:100]
+            folder = args.output / ('assessment-' + safe_target)
+            result = rf_runner.run_assessment(args.target, args.scope, folder, args.active, args.wordlist)
+            completed = sum(item["status"] == "completed" for item in result["modules"])
+            failed = sum(item["status"] == "failed" for item in result["modules"])
+            skipped = sum(item["status"] == "skipped" for item in result["modules"])
+            print(f"Assessment finished: {completed} completed, {failed} failed, {skipped} skipped")
+            print(f"Evidence: {folder}")
+            print(f"Reports: {folder / 'assessment.md'} | {folder / 'assessment.html'}")
+            return
+        except (ValueError, KeyError, TypeError, OSError) as exc:
+            parser.error(str(exc))
     if args.check_tools and (args.action or args.report or args.assessment_report or args.list_modules or args.target or args.web or args.crawl or args.tls or args.network or args.nmap or args.waymore or args.uro or args.xnlinkfinder or args.x8 or args.feroxbuster or args.scope):
         parser.error('--check-tools cannot be combined with another command')
     if args.target and args.action:
@@ -114,6 +138,7 @@ def main():
         print('network     Explicit-IP/port TCP reachability checks')
         print('nmap        Explicit-scope Nmap TCP service discovery')
         print('assessment  Combine available evidence for one target')
+        print('run         One-command passive assessment; --active enables bounded active checks')
         return
     if args.check_tools:
         print('Tool               Status       Version / details')
