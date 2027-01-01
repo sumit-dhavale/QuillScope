@@ -31,7 +31,7 @@ reconforge --check-tools
 reconforge --list-modules
 ```
 
-The registry checks whether supported binaries are on PATH and records the first version/help output line.
+The registry probes each supported CLI with tool-specific version/help arguments and reports `AVAILABLE`, `WARNING` or `UNAVAILABLE`. The registry includes Subfinder, Assetfinder, Amass, dnsx, httpx, tlsx, naabu, Nmap, Katana, GAU, Waybackurls, WhatWeb, WAFW00F, ffuf, Feroxbuster, Arjun, Nuclei, waymore, uro, xnLinkFinder and x8. Detection confirms that a binary responds to a basic CLI probe; it does not mean every listed tool is already wired into an assessment workflow. Feroxbuster is detected but its execution adapter, like the adapters for waymore, uro, xnLinkFinder and x8, is being added separately.
 
 ### Passive reconnaissance
 
