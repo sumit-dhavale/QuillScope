@@ -80,6 +80,11 @@ def main():
         print('inventory   Local dpkg packages')
         print('review      Summarize analyst evidence')
         print('passive     Passive subdomain and DNS reconnaissance')
+        print('waymore     Historical URL collection (adapter planned)')
+        print('uro         URL normalisation and deduplication (adapter planned)')
+        print('xnLinkFinder JavaScript endpoint discovery (adapter planned)')
+        print('x8          Hidden parameter discovery (adapter planned)')
+        print('feroxbuster Recursive content discovery (adapter planned)')
         print('web         Scope-gated HTTP baseline and config observations')
         print('crawl       Bounded same-origin crawling and JS/API endpoint inventory')
         print('tls         Verified TLS certificate and session inspection')
@@ -88,9 +93,9 @@ def main():
         print('assessment  Combine recon, web, crawl, TLS and network evidence')
         return
     if args.check_tools:
-        print('Tool               Available  Version / status')
+        print('Tool               Status       Version / details')
         for tool in rf_tools.inventory():
-            print(f"{tool['name']:18} {str(tool['available']):9} {tool['version'] or tool['error']}")
+            print(f"{tool['name']:18} {tool['status']:12} {tool['version'] or tool['error'] or 'no details'}")
         return
     os.umask(0o077)
     print('ReconForge  |  Prepared by Sam')
