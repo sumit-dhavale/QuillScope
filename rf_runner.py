@@ -110,10 +110,12 @@ def run_assessment(target: str, scope_file: str | Path | None, output: str | Pat
             executed_tools.add(tool_name)
     module_by_name = {item["module"]: item["status"] for item in results}
     for tool_name, module_name in (
-        ("waymore", "waymore"),
-        ("feroxbuster", "feroxbuster"),
-        ("x8", "x8"),
-        ("nmap", "nmap_service_discovery"),
+        ("waymore", "waymore"), ("gau", "gau"), ("waybackurls", "waybackurls"),
+        ("dnsx", "dnsx"), ("shodan", "shodan"), ("censys", "censys"),
+        ("httpx", "httpx"), ("whatweb", "whatweb"), ("wafw00f", "wafw00f"),
+        ("katana", "katana"), ("tlsx", "tlsx"), ("naabu", "naabu"),
+        ("feroxbuster", "feroxbuster"), ("x8", "x8"), ("ffuf", "ffuf"),
+        ("arjun", "arjun"), ("nuclei", "nuclei"), ("nmap", "nmap_service_discovery"),
     ):
         if module_by_name.get(module_name) == "completed":
             executed_tools.add(tool_name)
