@@ -37,18 +37,6 @@ TOOLS = {
     "uro": ("uro", ["--version"], ["--help"]),
     "xnLinkFinder": ("xnLinkFinder", ["--version"], ["-h"]),
     "x8": ("x8", ["--version"], ["--help"]),
-    "dnsx": ("dnsx", ["-version"], ["-h"]),
-    "httpx": ("httpx", ["-version"], ["-h"]),
-    "naabu": ("naabu", ["-version"], ["-h"]),
-    "tlsx": ("tlsx", ["-version"], ["-h"]),
-    "katana": ("katana", ["-version"], ["-h"]),
-    "gau": ("gau", ["--help"], ["-h"]),
-    "waybackurls": ("waybackurls", ["-h"], ["--help"]),
-    "whatweb": ("whatweb", ["--version"], ["--help"]),
-    "wafw00f": ("wafw00f", ["--version"], ["-h"]),
-    "ffuf": ("ffuf", ["-V"], ["-h"]),
-    "arjun": ("arjun", ["--version"], ["-h"]),
-    "nuclei": ("nuclei", ["-version"], ["-h"]),
 }
 
 # Only tools with an implemented adapter are listed here. A tool being detected
