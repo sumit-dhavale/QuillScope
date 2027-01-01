@@ -1,10 +1,9 @@
-"""Detect supported security tools and report whether their CLI responds."""
+"""Detect tools and distinguish installation from real ReconForge integration."""
 from __future__ import annotations
 
 import shutil
 import subprocess
 from dataclasses import asdict, dataclass
-
 
 @dataclass
 class Tool:
@@ -16,9 +15,6 @@ class Tool:
     version: str | None = None
     error: str | None = None
 
-
-# Prefer a real version flag where the tool supports one. Some tools (GAU,
-# Assetfinder, Waybackurls and Python CLIs) expose help but no stable version flag.
 TOOLS = {
     "subfinder": ("subfinder", ["-version"], ["-h"]),
     "assetfinder": ("assetfinder", ["-h"], ["--help"]),
@@ -43,24 +39,38 @@ TOOLS = {
     "x8": ("x8", ["--version"], ["--help"]),
 }
 
+# Only tools with an implemented adapter are listed here. A tool being detected
+# must never be presented as integrated or executed.
+INTEGRATIONS = {
+    "subfinder": "passive_recon",
+    "assetfinder": "passive_recon",
+    "amass": "passive_recon",
+    "waymore": "historical_url_discovery",
+    "feroxbuster": "content_discovery",
+    "x8": "parameter_discovery",
+    "nmap": "service_discovery",
+}
+NATIVE_MODULES = {
+    "dns_resolution": "passive_recon",
+    "http_baseline": "web_baseline",
+    "same_origin_crawler": "same_origin_crawl",
+    "tls_inspection": "tls_inspection",
+    "tcp_reachability": "tcp_reachability",
+    "url_normalization": "uro_adapter",
+    "javascript_endpoint_extraction": "xnlinkfinder_adapter",
+}
 
 def _run_probe(path: str, args: list[str]) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [path, *args], capture_output=True, text=True, timeout=8, check=False
-    )
-
+    return subprocess.run([path, *args], capture_output=True, text=True, timeout=8, check=False)
 
 def inspect_tool(name: str, binary: str, version_args: list[str],
                  help_args: list[str] | None = None) -> Tool:
     path = shutil.which(binary)
     if not path:
-        return Tool(name, binary, False, "UNAVAILABLE",
-                    error="not installed or not on PATH")
-
+        return Tool(name, binary, False, "UNAVAILABLE", error="not installed or not on PATH")
     attempts = [version_args]
     if help_args and help_args != version_args:
         attempts.append(help_args)
-
     errors = []
     for args in attempts:
         try:
@@ -68,32 +78,40 @@ def inspect_tool(name: str, binary: str, version_args: list[str],
         except (OSError, subprocess.TimeoutExpired) as exc:
             errors.append(str(exc))
             continue
-
-        output = (proc.stdout + "\n" + proc.stderr).strip()
+        output = (proc.stdout + "\\n" + proc.stderr).strip()
         if proc.returncode not in (0, 1):
             errors.append(f"{' '.join(args)} exited {proc.returncode}")
             continue
-
         lines = [line.strip() for line in output.splitlines() if line.strip()]
-        summary = next((line for line in lines
-                        if not line.startswith(("Usage:", "usage:"))), None)
-        summary = summary or (lines[0] if lines else "CLI responded; version not reported")
-        warning_markers = ("warning", "fallback", "not suitable", "unsupported")
-        warning = any(marker in output.lower() for marker in warning_markers)
-        return Tool(
-            name, binary, True, "WARNING" if warning else "AVAILABLE",
-            path, summary[:240],
-            "Compatibility warning reported by tool" if warning else None,
-        )
-
-    return Tool(
-        name, binary, False, "UNAVAILABLE", path,
-        error="; ".join(errors) or "version/help probe failed",
-    )
-
+        summary = next((line for line in lines if not line.startswith(("Usage:", "usage:"))), None)
+        summary = summary or "CLI responded; version not reported"
+        warning = any(marker in output.lower() for marker in ("warning", "fallback", "not suitable", "unsupported"))
+        return Tool(name, binary, True, "WARNING" if warning else "AVAILABLE",
+                    path, summary[:240], "Compatibility warning reported by tool" if warning else None)
+    return Tool(name, binary, False, "UNAVAILABLE", path,
+                error="; ".join(errors) or "version/help probe failed")
 
 def inventory() -> list[dict]:
-    return [
-        asdict(inspect_tool(name, binary, version_args, help_args))
-        for name, (binary, version_args, help_args) in TOOLS.items()
-    ]
+    return [asdict(inspect_tool(name, binary, version_args, help_args))
+            for name, (binary, version_args, help_args) in TOOLS.items()]
+
+def integration_inventory(executed_tools: set[str] | None = None) -> list[dict]:
+    """Return independent detected/integrated/executed states for every tool."""
+    executed = executed_tools or set()
+    detected = {row["name"]: row for row in inventory()}
+    rows = []
+    for name in TOOLS:
+        probe = detected[name]
+        adapter = INTEGRATIONS.get(name)
+        rows.append({
+            "name": name,
+            "detected": bool(probe["available"]),
+            "detection_status": probe["status"],
+            "integrated": adapter is not None,
+            "adapter": adapter,
+            "executed": name in executed,
+            "version": probe["version"],
+            "path": probe["path"],
+            "error": probe["error"],
+        })
+    return rows
