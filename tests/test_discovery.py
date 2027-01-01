@@ -85,7 +85,7 @@ class DiscoveryAdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             scope = self._scope(td)
             wordlist = Path(td) / "params.txt"
-            wordlist.write_text("debug\\nadmin\\n")
+            wordlist.write_text("debug\nadmin\n")
             out = Path(td) / "new-output"
             def fake_run(binary, args, timeout, stdin=None):
                 self.assertTrue(out.is_dir())
